@@ -61,7 +61,7 @@ label.check{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stackf{display:grid;gap:10px}
 #insp li{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#insp li .who{border:0;background:none;padding:0;text-align:left;flex:1;font-weight:600;min-width:110px;line-height:1.2}#insp li .who:hover{text-decoration:underline}#insp li select{width:118px;font-size:16px}
 dialog{border:0;border-radius:18px;padding:22px;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--chrome);color:var(--ink);box-shadow:0 20px 60px #0008}
-dialog::backdrop{background:#06150ea8}dialog h2{font-size:24px;margin-bottom:4px}dialog form{display:grid;gap:12px}dialog p{margin:0}dialog ol,dialog ul{margin:0;padding-left:20px;display:grid;gap:12px}dialog ul{gap:6px}dialog li>textarea,dialog li>input{margin:8px 0}dialog li>textarea{font:14px/1.4 ui-monospace,monospace}a{color:var(--go)}
+dialog::backdrop{background:#06150ea8}dialog h2{font-size:24px;margin-bottom:4px}dialog form{display:grid;gap:12px}dialog p{margin:0}dialog .ask{list-style:none;padding:0;gap:0}.ask li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.ask b,.ask small{display:block}.pair{display:flex;gap:6px;flex:none}.pair [aria-pressed=true],.pair [aria-pressed=true]:hover{background:var(--go);color:var(--goink)}dialog ol,dialog ul:not(.ask){margin:0;padding-left:20px;display:grid;gap:12px}dialog ul:not(.ask){gap:6px}dialog li>textarea,dialog li>input{margin:8px 0}dialog li>textarea{font:14px/1.4 ui-monospace,monospace}a{color:var(--go)}
 .acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:6px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) 84px 104px;gap:8px}.pre{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:15px}.pre.err{color:var(--hot);font-weight:500}
 fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}legend{font-weight:600;padding:0;margin-bottom:6px}
@@ -96,6 +96,7 @@ g:focus{outline:none}g:focus-visible .box,g:focus-visible>rect{stroke:var(--hotl
 </header>
 <nav id="side" aria-label="Families"><h2>Families</h2><ul id="silos"></ul>
   <h3>Possible connections</h3><div id="maybes"></div><button id="linkb" style="width:100%">Link two people</button>
+  <div id="sexw" hidden><h3>Relationship names</h3><p class="note" id="sexn"></p><button id="sexb" style="width:100%"></button></div>
   <div id="joinedw"><h3>Joined families</h3><div id="joined"></div></div>
   <h3 id="dataw">Your data</h3><p class="note" id="saved" role="status"></p><button id="shareb" class="go" style="width:100%;margin-bottom:8px">Share with my family</button><button id="bk2" style="width:100%">Save a backup file</button></nav>
 <main id="stage"><svg id="svg" role="group" aria-label="Family tree canvas"><defs><pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.6" fill="var(--fielddot)"/></pattern><clipPath id="face"><circle cx="38" cy="44" r="25"/></clipPath></defs><rect width="100%" height="100%" fill="url(#dots)"/><g id="world"><g id="plots"></g><g id="links"></g><g id="cards"></g><g id="tags"></g><g id="adds"></g></g></svg>
@@ -136,7 +137,20 @@ const Model = (() => {
   const clone = o => JSON.parse(JSON.stringify(o));
   const fail = m => { throw Object.assign(new Error(m), { rule: true }); };
   const vals = Object.values;
-  const nm = (D, id) => D.people[id]?.name || 'Unnamed';
+  /* Someone's gender; if it isn't set, taken from a married spouse whose gender is. */
+  function sexOf(D, id) {
+    const p = D.people[id]; if (!p || p.sex) return p?.sex || '';
+    for (const f of vals(D.fams)) if (f.status !== 'partners' && f.partners.length === 2 && f.partners.includes(id)) { const o = D.people[f.partners.find(q => q !== id)]?.sex; if (o) return o === 'm' ? 'f' : 'm'; }
+    return '';
+  }
+  /* First name without a title such as Mir or Khwaja, or a nickname in brackets. */
+  const first = t => { const w = t.replace(/\([^)]*\)/g, ' ').trim().split(/\s+/); return w.length > 2 && /^(mir|khwaja)$/i.test(w[0]) ? w[1] : w[0]; };
+  /* Someone with no name yet is shown by their parents' names: "Sam & Alex’s son". */
+  function nm(D, id) {
+    const p = D.people[id]; if (!p) return 'Unnamed'; if (p.name) return p.name;
+    for (const f of parentFams(D, id)) { const ps = f.partners.map(q => D.people[q]?.name).filter(Boolean).map(first); if (ps.length) return `${ps.join(' & ')}’s ${word(sexOf(D, id), 'son', 'daughter', 'child')}`; }
+    return 'Unnamed';
+  }
   const kidIds = f => f.kids.map(k => k.id);
 
   const root = (D, s) => { for (let i = 0; i < 99 && D.silos[s]?.into && D.silos[D.silos[s].into]; i++) s = D.silos[s].into; return s; };
@@ -376,33 +390,54 @@ const Model = (() => {
   const word = (sex, m, f, u) => sex === 'm' ? m : sex === 'f' ? f : u;
   const greats = n => n > 3 ? n + '×-great-' : 'great-'.repeat(n);
   const ord = n => ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'][n] || n + 'th';
-  function blood(D, anc, me, p) {
-    const B = ancestors(D, p); let best = null;
-    for (const [x, i] of anc) if (B.has(x)) { const j = B.get(x); if (!best || i + j < best[0] + best[1]) best = [i, j]; }
-    if (!best) return null;
-    const [i, j] = best, s = D.people[p].sex;
-    if (!i && !j) return 'you';
-    if (!j) return i === 1 ? word(s, 'father', 'mother', 'parent') : greats(i - 2) + word(s, 'grandfather', 'grandmother', 'grandparent');
-    if (!i) return j === 1 ? word(s, 'son', 'daughter', 'child') : greats(j - 2) + word(s, 'grandson', 'granddaughter', 'grandchild');
-    if (i === 1 && j === 1) { const full = parentFams(D, me).some(f => f.kids.some(k => k.id === p)); return (full ? '' : 'half-') + word(s, 'brother', 'sister', 'sibling'); }
-    if (j === 1) return greats(i - 2) + word(s, 'uncle', 'aunt', 'aunt or uncle');
-    if (i === 1) return greats(j - 2) + word(s, 'nephew', 'niece', 'niece or nephew');
-    const n = Math.min(i, j) - 1, r = Math.abs(i - j);
-    return ord(n) + ' cousin' + (r ? r === 1 ? ' once removed' : r === 2 ? ' twice removed' : ` ${r} times removed` : '');
+  /* Is p older than q? 1 yes, -1 no, 0 not known. Birth years first, then what someone has said. */
+  function older(D, p, q) {
+    const y = x => +(/\d{4}/.exec(D.people[x].birth) || [0])[0], a = y(p), b = y(q); if (a && b && a !== b) return a < b ? 1 : -1;
+    const s = D.people[p].than?.[q], t = D.people[q].than?.[p]; return s ? (s === 'older' ? 1 : -1) : t ? (t === 'older' ? -1 : 1) : 0;
   }
-  function kinship(D) {
+  const WED = { khala: 'khalu', mamu: 'mami', phupo: 'phupha', taya: 'tayi', chacha: 'chachi' }, KIN = /\b(khala|mamu|phupo|taya|chacha)\b/g;
+  /* What each person is to `me`, in the family's own words. A parent's cousin is named like a parent's
+     brother or sister, and a cousin's child like a brother's or sister's, so nobody is ever "removed".
+     ages collects the [uncle, father] pairs where taya or chacha depends on who is older. */
+  function kin(D, me, ages = []) {
+    const sx = {}, sex = p => sx[p] ??= sexOf(D, p);
+    const climb = p => { const at = new Map([[p, [p]]]), q = [p];
+      while (q.length) { const x = q.shift(), c = at.get(x); for (const f of parentFams(D, x)) { if (['step', 'foster'].includes(f.kids.find(k => k.id === x).type)) continue; for (const y of f.partners.length ? f.partners : ['?' + f.id]) if (!at.has(y)) { at.set(y, [...c, y]); if (y[0] !== '?') q.push(y); } } }
+      return at; };
+    const down = (p, n) => n === 1 ? word(sex(p), 'son', 'daughter', 'child') : greats(n - 2) + word(sex(p), 'grandson', 'granddaughter', 'grandchild');
+    const up = c => { const n = c.length - 1, p = c[n], s = sex(p);
+      if (n === 1) return word(s, 'father', 'mother', 'parent');
+      if (n === 2) return word(sex(c[1]), word(s, 'dada', 'dadi', 'dada or dadi'), word(s, 'nana', 'nani', 'nana or nani'), word(s, 'nana or dada', 'nani or dadi', 'grandparent'));
+      return own(up(c.slice(0, 3))) + '’s ' + (n === 3 ? word(s, 'father', 'mother', 'parent') : greats(n - 4) + word(s, 'grandfather', 'grandmother', 'grandparent')); };
+    const own = t => / or /.test(t) ? 'grandparent' : t;
+    const mine = climb(me);
+    const blood = p => {
+      let best = null; const his = climb(p); for (const [x, a] of mine) if (his.has(x)) { const b = his.get(x); if (!best || a.length + b.length < best[0].length + best[1].length) best = [a, b]; }
+      if (!best) return ''; const [a, b] = best, i = a.length - 1, j = b.length - 1, s = sex(p);
+      if (!i) return j ? down(p, j) : 'you'; if (!j) return up(a);
+      if (i === j) return i === 1 ? (parentFams(D, me).some(f => f.kids.some(k => k.id === p)) ? '' : 'half-') + word(s, 'brother', 'sister', 'sibling') : ord(i - 1) + ' cousin';
+      if (j > i) { const g = j - i, n = b[g - 1], w = word(sex(n), 'nephew', 'niece', 'niece or nephew'); return g === 1 ? w : (/ or /.test(w) ? 'niece or nephew' : w) + '’s ' + down(p, g - 1); }
+      const g = i - j, y = a[g];
+      if (g > 1) return own(up(a.slice(0, g + 1))) + '’s ' + (j === 1 ? word(s, 'brother', 'sister', 'sibling') : 'cousin');
+      const side = sex(y); if (side === 'f') return word(s, 'mamu', 'khala', 'khala or mamu');
+      if (side === 'm') { if (s === 'f') return 'phupo'; const o = older(D, p, y), t = o ? o > 0 ? 'taya' : 'chacha' : 'taya or chacha'; if (s === 'm') { ages.push([p, y]); return t; } return 'phupo, ' + t.replace(/^(taya|chacha)$/, 'or $1').replace('phupo, or', 'phupo or'); }
+      return word(s, 'mamu, taya or chacha', 'khala or phupo', 'parent’s ' + (j === 1 ? 'sibling' : 'cousin'));
+    };
+    return { sex, blood };
+  }
+  function kinship(D, ages) {
     const me = D.me, out = {}; if (!D.people[me]) return out;
-    const anc = ancestors(D, me), mine = component(D, me), b = {};
-    for (const p of mine) b[p] = blood(D, anc, me, p);
+    const { sex, blood } = kin(D, me, ages), mine = component(D, me), b = {}; for (const p of mine) b[p] = blood(p);
     const sp = p => partnerFams(D, p).filter(f => f.partners.length === 2).map(f => [f.partners.find(x => x !== p), f]);
-    const wed = (p, f) => (f.status === 'divorced' ? 'former ' : '') + (f.status === 'partners' ? 'partner' : word(D.people[p].sex, 'husband', 'wife', 'spouse'));
-    const ms = sp(me).map(([q, f]) => [q, f, ancestors(D, q)]);
+    const wed = (p, f) => (f.status === 'divorced' ? 'former ' : '') + (f.status === 'partners' ? 'partner' : word(sex(p), 'husband', 'wife', 'spouse'));
+    const spouse = (t, p, f) => f.status === 'married' && t.replace(KIN, '').replace(/,| or |\s/g, '') === '' ? t.replace(KIN, w => WED[w]) : `${t}’s ${wed(p, f)}`;
+    const ms = sp(me).map(([q, f]) => [q, f, kin(D, q).blood]);
     for (const p of mine) {
       if (b[p] === 'you') { out[p] = 'You'; continue; }
       if (b[p]) { out[p] = 'Your ' + b[p]; continue; }
       const direct = ms.find(([q]) => q === p); if (direct) { out[p] = 'Your ' + wed(p, direct[1]); continue; }
-      const via = sp(p).find(([q]) => b[q]); if (via) { out[p] = `Your ${b[via[0]]}’s ${wed(p, via[1])}`; continue; }
-      for (const [q, f, an] of ms) { const r = blood(D, an, q, p); if (r) { out[p] = `Your ${wed(q, f)}’s ${r}`; break; } }
+      const via = sp(p).find(([q]) => b[q]); if (via) { out[p] = 'Your ' + spouse(b[via[0]], p, via[1]); continue; }
+      for (const [q, f, bl] of ms) { let t = bl(p); if (!t) { const v = sp(p).find(([x]) => x !== me && bl(x)); if (v) t = spouse(bl(v[0]), p, v[1]); } if (t) { out[p] = `Your ${wed(q, f)}’s ${t}`; break; } }
     }
     return out;
   }
@@ -413,7 +448,7 @@ const Model = (() => {
     Object.keys(D.people).forEach((p, i) => pid[p] = `@I${i + 1}@`); Object.keys(D.fams).forEach((f, i) => fid[f] = `@F${i + 1}@`);
     const one = s => String(s).replace(/\s*\n\s*/g, ' '), P = { adopted: 'adopted', foster: 'foster', step: 'step' };
     for (const p of vals(D.people)) {
-      o.push(`0 ${pid[p.id]} INDI`, '1 NAME ' + one(p.name));
+      o.push(`0 ${pid[p.id]} INDI`, '1 NAME ' + one(nm(D, p.id)));
       if (p.maiden) o.push('1 NAME ' + one(p.maiden), '2 TYPE maiden');
       if (p.sex) o.push('1 SEX ' + p.sex.toUpperCase());
       if (p.birth || p.place) { o.push('1 BIRT'); if (p.birth) o.push('2 DATE ' + one(p.birth)); if (p.place) o.push('2 PLAC ' + one(p.place)); }
@@ -468,6 +503,7 @@ const Model = (() => {
     for (const [id, f] of Object.entries(x.fams)) if (ok(id) && f && Array.isArray(f.partners) && Array.isArray(f.kids)) D.fams[id] = { id, partners: f.partners.map(T).slice(0, 2), kids: f.kids.map(k => ({ id: T(k?.id), type: ['adopted', 'step', 'foster'].includes(k?.type) ? k.type : 'birth' })), status: ['partners', 'divorced'].includes(f.status) ? f.status : 'married', year: T(f.year), at: N(f.at) };
     for (const [id, l] of Object.entries(x.links || {})) if (ok(id) && l) D.links[id] = { id, a: T(l.a), b: T(l.b), kind: ['same', 'parent', 'child', 'partner', 'sibling'].includes(l.kind) ? l.kind : 'unsure', other: T(l.other), note: T(l.note), status: l.status === 'joined' ? 'joined' : 'maybe', at: N(l.at), sa: T(l.sa), sb: ok(T(l.sb)) && D.silos[l.sb] ? l.sb : null, bIds: Array.isArray(l.bIds) ? l.bIds.map(T) : [], was: l.was && ok(T(l.was.id)) ? person(l.was.id, l.was) : null, aWas: l.aWas ? person(T(l.a), l.aWas) : null };
     for (const l of vals(D.links)) if (l.was && !l.aWas) l.aWas = person(l.a, {});
+    for (const p of vals(D.people)) { const t = Object.entries(x.people[p.id]?.than || {}).filter(([q, v]) => q !== p.id && ok(q) && D.people[q] && ['older', 'younger'].includes(v)); if (t.length) p.than = Object.fromEntries(t); }
     if (D.people[x.me]) D.me = x.me;
     clean(D); if (!lenient) check(D, Object.keys(D.people)); return D;
   }
@@ -480,7 +516,7 @@ const Model = (() => {
     D.me ||= Y.me; return vals(Y.silos);
   }
 
-  return { known, visible, route, uid, blank, clone, root, siloOf, inSilo, parentFams, partnerFams, addSilo, addPerson, addFam, component, clean, check, relate, join, separate, removePerson, removeSilo, splitBranch, kinship, toGedcom, fromGedcom, sanitize, addTree, nm };
+  return { sexOf, older, known, visible, route, uid, blank, clone, root, siloOf, inSilo, parentFams, partnerFams, addSilo, addPerson, addFam, component, clean, check, relate, join, separate, removePerson, removeSilo, splitBranch, kinship, toGedcom, fromGedcom, sanitize, addTree, nm };
 })();
 if (typeof module !== 'undefined') module.exports = Model;
 </script>
@@ -762,7 +798,7 @@ const ctx = document.createElement('canvas').getContext('2d');
 function fit(t, w, font) { ctx.font = font + ' "Familjen Grotesk",system-ui,sans-serif'; if (ctx.measureText(t).width <= w) return t; while (t && ctx.measureText(t + '…').width > w) t = t.slice(0, -1); return t.trimEnd() + '…'; }
 const year = s => (/\b\d{4}\b/.exec(s) || [s])[0];
 const span = p => p.birth && p.death ? `${year(p.birth)} – ${p.death === 'Yes' ? 'died' : year(p.death)}` : p.birth ? 'Born ' + year(p.birth) : p.death ? p.death === 'Yes' ? 'Died' : 'Died ' + year(p.death) : '';
-const initials = n => n.trim().split(/\s+/).filter(Boolean).map(w => [...w][0]).filter((_, i, a) => !i || i === a.length - 1).join('').toUpperCase() || '?';
+const initials = n => n.replace(/ & .*/, '').trim().split(/\s+/).filter(Boolean).map(w => [...w][0]).filter((_, i, a) => !i || i === a.length - 1).join('').toUpperCase() || '?';
 const roots = () => Object.values(S.silos).filter(s => M.root(S, s.id) === s.id).sort((a, b) => a.at - b.at);
 const PAD = 30, HEAD = 58;
 
@@ -823,7 +859,7 @@ function wrap(t, w, font, max) {
   return out.map(l => fit(l, w, font));
 }
 function card(id, q) {
-  const p = S.people[id], y = span(p), r = (kin[id] || '').replace(/^Your (.)/, (_, c) => c.toUpperCase()), nm = p.name || 'Unnamed', tw = W - 80;
+  const p = S.people[id], y = span(p), r = (kin[id] || '').replace(/^Your (.)/, (_, c) => c.toUpperCase()), nm = M.nm(S, id), tw = W - 80;
   const names = wrap(nm, tw, '600 16px', 2), rel = r ? wrap(r, tw, '400 13px', names.length === 2 && y ? 1 : 2) : [], L = [...names.map(t => ['nm', t, 18]), ...(y ? [['yr', fit(y, tw, '400 13px'), 17]] : []), ...rel.map(t => ['yr', t, 16])].slice(0, 4);
   let ty = H / 2 - L.reduce((n, l) => n + l[2], 0) / 2 - 4; const pic = photo(p.photo);
   return `<g data-p="${id}" class="${id === sel ? 'sel ' : ''}${id === S.me ? 'me' : ''}" tabindex="0" role="button" aria-label="${esc([nm, y, r].filter(Boolean).join(', '))}" transform="translate(${q.x} ${q.y})"><title>${esc(nm)}</title><rect class="box" width="${W}" height="${H}" rx="14"/><circle cx="38" cy="${H / 2}" r="27" fill="${col(p.silo)}"/>${pic ? `<image href="${pic}" x="13" y="${H / 2 - 25}" width="50" height="50" clip-path="url(#face)" preserveAspectRatio="xMidYMid slice"/>` : `<text class="ini" x="38" y="${H / 2 + 6}">${esc(initials(nm))}</text>`}${L.map(([c, t, h]) => `<text class="${c}" x="74" y="${ty += h}">${esc(t)}</text>`).join('')}</g>`;
@@ -920,6 +956,8 @@ function side() {
   const js = Object.values(S.links).filter(l => l.status === 'joined' && l.sb && S.silos[l.sb]?.into);
   $('joinedw').hidden = !js.length;
   $('joined').innerHTML = js.map(l => `<div class="silo"><span class="dot" style="background:${col(l.sb)}"></span><b>${esc(S.silos[l.sb].name)}</b><button data-sep="${l.id}">Separate</button></div>`).join('');
+  const need = noSex().length, ages = []; M.kinship(S, ages); const na = ages.filter(([p, f]) => !M.older(S, p, f)).length;
+  $('sexw').hidden = !S.me || !need && !ages.length; $('sexn').textContent = need ? `${need} ${need === 1 ? 'person has' : 'people have'} no gender set, so some labels say things like “khala or mamu”.` : na ? `${na} of your father’s brothers and cousins could be a taya or a chacha.` : 'Every label is complete.'; $('sexb').textContent = need || na ? 'Fill these in' : 'Change older or younger';
   status();
   $('linkb').disabled = Object.keys(S.people).length < 2;
 }
@@ -938,10 +976,10 @@ const opts = (list, v) => list.map(([k, t]) => `<option value="${esc(k)}"${k ===
 function inspect(fresh) {
   const p = S.people[sel], box = $('insp'), opened = box.hidden && p; box.hidden = !p; if (!p) return;
   if (fresh || opened) box.scrollTop = 0;
-  $('iname').textContent = p.name || 'Unnamed'; const from = p.silo !== M.siloOf(S, sel) ? `From ${S.silos[p.silo].name}` : '';
+  $('iname').textContent = M.nm(S, sel); $('f-name').placeholder = p.name ? '' : M.nm(S, sel); const from = p.silo !== M.siloOf(S, sel) ? `From ${S.silos[p.silo].name}` : '';
   $('ikin').textContent = [kin[sel], from].filter(Boolean).join('. ') || (S.me ? 'Not connected to ' + M.nm(S, S.me) + ' yet' : ''); $('ikin').hidden = !$('ikin').textContent;
   for (const k of F) { const e = $('f-' + k); if (fresh || opened || e !== document.activeElement) if (e.value !== p[k]) e.value = p[k]; }
-  const pic = photo(p.photo); $('ipic').innerHTML = pic ? `<img src="${pic}" alt="">` : `<span style="background:${col(p.silo)}">${esc(initials(p.name || 'Unnamed'))}</span>`; $('ipicb').textContent = p.photo ? 'Change photo' : 'Add a photo'; $('ipicx').hidden = !p.photo; $('icentre').hidden = focus() === sel && look.mode === 'near';
+  const pic = photo(p.photo); $('ipic').innerHTML = pic ? `<img src="${pic}" alt="">` : `<span style="background:${col(p.silo)}">${esc(initials(M.nm(S, sel)))}</span>`; $('ipicb').textContent = p.photo ? 'Change photo' : 'Add a photo'; $('ipicx').hidden = !p.photo; $('icentre').hidden = focus() === sel && look.mode === 'near';
   const who = q => `<button class="who" data-who="${q}">${esc(M.nm(S, q))}</button>`; let h = '';
   const pf = M.parentFams(S, sel), sibs = new Set();
   for (const f of pf) { f.kids.forEach(k => k.id !== sel && sibs.add(k.id)); const t = f.kids.find(k => k.id === sel).type;
@@ -1003,12 +1041,12 @@ function openAdd(kind, p) {
   const T = { parent: 'a parent of', partner: 'a spouse for', sibling: 'a sibling of', child: 'a child of' }[kind], me = S.people[p], solo = M.partnerFams(S, p).find(f => f.partners.length === 1), cs = coupleOpts(S, p, 'Not known');
   const sex = kind === 'partner' ? { m: 'f', f: 'm' }[me.sex] || '' : kind === 'parent' ? { m: 'f', f: 'm' }[S.people[M.parentFams(S, p)[0]?.partners[0]]?.sex] || '' : '';
   const rest = M.inSilo(S, M.siloOf(S, p)).filter(q => q !== p).sort((a, b) => M.nm(S, a).localeCompare(M.nm(S, b)));
-  openDlg(`<h2>Add ${T} ${esc(M.nm(S, p))}</h2><div id="ar">${personRow('Name', sex, true)}</div>
+  openDlg(`<h2>Add ${T} ${esc(M.nm(S, p))}</h2><div id="ar">${personRow('Name', sex, true)}</div>${['child', 'sibling'].includes(kind) ? '<p class="note">Don’t know the name? Leave it blank and they’ll be shown by their parents’ names.</p>' : ''}
     ${rest.length ? `<label>Or choose someone already in this family<select id="ex">${opts([['', 'Someone new'], ...rest.map(q => [q, M.nm(S, q) + (S.people[q].birth ? ', born ' + year(S.people[q].birth) : '')])], '')}</select></label>` : ''}
     ${kind === 'child' ? `<label>Other parent<select id="ot">${opts(cs, cs.length === 2 ? cs[1][0] : '')}</select></label>` : ''}
     ${kind === 'partner' ? `<label>Status<select id="st">${opts(STAT, 'married')}</select></label>${solo ? `<label class="check"><input type="checkbox" id="so" checked>Also the parent of ${esc(M.partnerFams(S, p).filter(f => f.partners.length === 1).flatMap(f => f.kids).map(k => M.nm(S, k.id)).join(', '))}</label>` : ''}` : `<label>Connection<select id="ty">${opts(TYPES, 'birth')}</select></label>`}
     <p class="pre err" id="aerr" hidden></p><div class="acts">${cancel}<button class="go">Add</button></div>`, () => {
-    const row = readRows($('ar'))[0], ex = v('ex'); const err = t => { $('aerr').hidden = false; $('aerr').textContent = t; return false; };
+    const [a0, b0, c0] = $('ar').querySelectorAll('input,select'), blank = ['child', 'sibling'].includes(kind) && M.nm(S, p) !== 'Unnamed', row = a0.value.trim() || blank ? { name: a0.value.trim(), birth: b0.value.trim(), sex: c0.value } : null, ex = v('ex'); const err = t => { $('aerr').hidden = false; $('aerr').textContent = t; return false; };
     if (!row && !ex) return err('Type a name, or choose someone already here.');
     const go = D => { const q = ex || M.addPerson(D, D.people[p].silo, row).id; M.relate(D, { a: p, b: q, kind, other: kind === 'partner' ? $('so')?.checked ? solo.id : '' : v('ot'), type: v('ty') || 'birth', status: v('st') }); return q; };
     try { go(M.clone(S)); } catch (e) { return err(e.message); }
@@ -1016,6 +1054,28 @@ function openAdd(kind, p) {
   }, () => { const on = !!v('ex'); for (const e of $('ar').querySelectorAll('input,select')) e.disabled = on; });
 }
 
+/* Khala or mamu, taya or chacha: the words need a gender, and for a father's brothers who is older. */
+const vague = p => / or |sibling|parent|child|spouse/.test(kin[p] || '');
+const noSex = () => Object.keys(S.people).filter(p => !M.sexOf(S, p));
+function openSexes(only) {
+  const ages = []; M.kinship(S, ages); const need = noSex(), rank = p => vague(p) ? 0 : 1, done = new Set(), order = [];
+  need.sort((a, b) => rank(a) - rank(b)); for (const p of need) for (const q of [p, ...M.partnerFams(S, p).flatMap(f => f.partners)]) if (!done.has(q) && need.includes(q)) { done.add(q); order.push(q); }
+  const pick = {}, say = {}, two = (p, k, a, b, on) => `<span class="pair">${[a, b].map(([v, t]) => `<button type="button" data-${k}="${p}" data-val="${v}" aria-pressed="${on === v}">${t}</button>`).join('')}</span>`;
+  const hint = p => (kin[p] || '').replace(/^Your /, '') || M.parentFams(S, p).flatMap(f => f.partners).map(q => M.nm(S, q)).join(' & ');
+  const ageRows = ages.map(([p, f], i) => `<li><span><b>${esc(M.nm(S, p))}</b><small>Compared with ${esc(M.nm(S, f))}</small></span>${two(i, 'age', ['older', 'Older'], ['younger', 'Younger'], { 1: 'older', '-1': 'younger' }[M.older(S, p, f)])}</li>`).join('');
+  openDlg(`<h2>${only ? 'Older or younger?' : 'Get everyone’s relationship right'}</h2>${only || !order.length ? '' : `<p class="note">These people have no gender set, so the site can’t tell a khala from a mamu. The ones that change what you see come first. Choosing one fills in their spouse.</p><ul class="ask">${order.map(p => `<li><span><b>${esc(M.nm(S, p))}</b><small>${esc(hint(p))}</small></span>${two(p, 'sx', ['f', 'Female'], ['m', 'Male'], '')}</li>`).join('')}</ul>`}
+    ${ageRows ? `<p class="note">An older brother or cousin of your father is your taya. A younger one is your chacha.</p><ul class="ask">${ageRows}</ul>` : ''}${!ageRows && !order.length ? '<p>Everyone has a gender, and there’s nothing else to answer.</p>' : ''}
+    <div class="acts">${cancel}<button class="go">Save</button></div>`, () => {
+    if (!Object.keys(pick).length && !Object.keys(say).length) return;
+    commit(D => { for (const p in pick) if (D.people[p]) D.people[p].sex = pick[p]; for (const i in say) { const [p, f] = ages[i]; if (D.people[f].than) delete D.people[f].than[p]; (D.people[p].than ||= {})[f] = say[i]; } }, 'Saved.');
+    const next = []; M.kinship(S, next); if (next.some(([p, f]) => !M.older(S, p, f)) && !only) { openSexes(true); return false; }
+  });
+  form.querySelectorAll('.ask').forEach(u => u.onclick = e => { const b = e.target.closest('[data-val]'); if (!b) return; const { sx, age, val } = b.dataset;
+    const set = (k, id, v) => form.querySelectorAll(`[data-${k}="${id}"]`).forEach(x => x.setAttribute('aria-pressed', x.dataset.val === v));
+    if (age) { say[age] = val; set('age', age, val); return; }
+    pick[sx] = val; set('sx', sx, val); for (const f of M.partnerFams(S, sx)) { const o = f.partners.find(q => q !== sx); if (o && f.status !== 'partners' && need.includes(o)) { pick[o] = val === 'm' ? 'f' : 'm'; set('sx', o, pick[o]); } } });
+}
+$('sexb').onclick = () => openSexes();
 const KINDS = [['unsure', 'is related, but I’m not sure how, to'], ['same', 'is the same person as'], ['parent', 'is a parent of'], ['child', 'is a child of'], ['partner', 'is the spouse of'], ['sibling', 'is a brother or sister of']];
 function openLink(l) {
   if (!l) return; const old = l.id && S.links[l.id], k0 = l.kind || 'sibling';
@@ -1221,8 +1281,8 @@ const zc = f => { const r = svg.getBoundingClientRect(); zoomAt(f, r.width / 2, 
 $('zi').onclick = () => zc(1.25); $('zo').onclick = () => zc(.8); $('zf').onclick = showAll;
 $('za').onclick = () => { look.mode = 'all'; look.open.clear(); look.shut.clear(); keepLook(); refresh(); showAll(); };
 $('tidy').onclick = () => { pinned = null; commit(D => { for (const s of Object.values(D.silos)) { delete s.x; delete s.y; } }); showAll(); };
-const found = () => { const q = $('q').value.trim().toLowerCase(); return q ? Object.values(S.people).filter(p => (p.name + ' ' + p.maiden).toLowerCase().includes(q)).slice(0, 12) : []; };
-$('q').oninput = $('q').onfocus = () => { const r = found(); $('hits').hidden = !$('q').value.trim(); $('hits').innerHTML = r.map(p => `<button data-id="${p.id}">${esc(p.name)}<small>${esc([span(p), S.silos[M.siloOf(S, p.id)].name].filter(Boolean).join(', '))}</small></button>`).join('') || '<p class="note" style="padding:0 10px">No one by that name</p>'; };
+const found = () => { const q = $('q').value.trim().toLowerCase(); return q ? Object.values(S.people).filter(p => (M.nm(S, p.id) + ' ' + p.maiden).toLowerCase().includes(q)).slice(0, 12) : []; };
+$('q').oninput = $('q').onfocus = () => { const r = found(); $('hits').hidden = !$('q').value.trim(); $('hits').innerHTML = r.map(p => `<button data-id="${p.id}">${esc(M.nm(S, p.id))}<small>${esc([span(p), S.silos[M.siloOf(S, p.id)].name].filter(Boolean).join(', '))}</small></button>`).join('') || '<p class="note" style="padding:0 10px">No one by that name</p>'; };
 $('q').onkeydown = e => { if (e.key === 'Enter' && found()[0]) { const id = found()[0].id; $('q').blur(); select(id, true); } if (e.key === 'Escape') $('hits').hidden = true; };
 $('hits').onclick = e => { const b = e.target.closest('[data-id]'); if (b) select(b.dataset.id, true); };
 document.addEventListener('keydown', e => {
