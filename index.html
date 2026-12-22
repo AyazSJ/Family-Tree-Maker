@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Family tree maker</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Build a family tree from separate family silos, and join them once you know how they are related.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231f5c42'/><path d='M16 9v7M8 23v-7h16v7' stroke='white' stroke-width='2.5' fill='none'/><circle cx='16' cy='8' r='4' fill='white'/><circle cx='8' cy='24' r='4' fill='white'/><circle cx='24' cy='24' r='4' fill='%23ff8a5c'/></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--field:#2f6f52;--fielddot:#3b7d5f;--plot:#eef6e8;--card:#ffffff;--ink:#12261d;--dim:#4d6257;--line:#3e6b57;--edge:#c3d6c4;--chrome:#ffffff;--soft:#e6f0e2;--go:#1f5c42;--goink:#ffffff;--hot:#c93f12;--hotline:#ff7a45;--onfield:#ffffff}
+@media(prefers-color-scheme:dark){:root{--field:#0c1f17;--fielddot:#16301f;--plot:#17332a;--card:#23463a;--ink:#edf6ee;--dim:#aac4b5;--line:#86b59d;--edge:#3a6151;--chrome:#10261d;--soft:#1d3d31;--go:#8fdcb4;--goink:#0b2218;--hot:#ffa27d;--hotline:#ff7a45;--onfield:#edf6ee}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font:16px/1.45 "Familjen Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--chrome);display:grid;grid-template:auto minmax(0,1fr)/264px minmax(0,1fr) auto;overflow:hidden}
+header{grid-column:1/-1;display:flex;gap:8px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--edge);position:relative;z-index:5;background:var(--chrome)}
+h1{font-size:21px;line-height:1.1;margin:0 auto 0 0;font-weight:700;white-space:nowrap}
+h2{font-size:18px;margin:0;line-height:1.2}h3{font-size:15px;margin:18px 0 6px;font-weight:600;color:var(--dim)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--edge);background:var(--card);cursor:pointer;font-weight:500}
+button:hover:not(:disabled){background:var(--soft)}button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--go);color:var(--goink);border-color:var(--go)}button.go:hover:not(:disabled){background:var(--go);filter:brightness(1.12)}
+button.x{min-width:44px;padding:0;border-color:transparent;background:none;font-size:20px;line-height:1}
+button.bad{color:var(--hot)}
+:focus-visible{outline:3px solid var(--hotline);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--edge);border-radius:10px;background:var(--card)}
+input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--go);flex:none}
+label{display:block;font-size:14px;font-weight:500;color:var(--dim)}label>input,label>select,label>textarea{display:block;margin-top:3px;font-size:16px;color:var(--ink);font-weight:400}
+label.check{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)}
+#find{position:relative;width:230px}#hits{position:absolute;top:48px;left:0;right:0;min-width:240px;background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:4px;box-shadow:0 10px 30px #0004;max-height:320px;overflow:auto}
+#hits button,#menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px}#hits button:hover,#menu button:hover{background:var(--soft)}#hits small{display:block;color:var(--dim);font-size:13px}
+#menuwrap{position:relative}#menu{position:absolute;right:0;top:48px;width:290px;background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:4px;box-shadow:0 10px 30px #0004}
+#side{grid-column:1;padding:14px 16px;overflow:auto;border-right:1px solid var(--edge);background:var(--chrome);z-index:4}
+#side ul,#insp ul{list-style:none;margin:0;padding:0}
+.silo{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:6px 8px;margin-left:-8px;line-height:1.2}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}.silo b{font-weight:600;flex:1;overflow-wrap:anywhere}.silo span:last-child{color:var(--dim)}
+.maybe{display:block;width:100%;text-align:left;padding:10px 12px;margin-bottom:8px;border:1.5px dashed var(--hotline);line-height:1.3;font-size:15px}
+.maybe small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
+.note{font-size:14px;color:var(--dim);margin:6px 0}
+#stage{grid-column:2;position:relative;overflow:hidden;background:var(--field)}
+#svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#svg.drag{cursor:grabbing}#svg.pick [data-p]{cursor:crosshair}
+#zoom{position:absolute;left:14px;bottom:14px;display:flex;gap:6px}#zoom button{box-shadow:0 2px 8px #0003}
+#bar{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--card);border-radius:12px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 20px #0004;width:max-content;max-width:calc(100% - 24px)}
+#toast{position:absolute;bottom:14px;right:14px;background:#12261d;color:#fff;border-radius:12px;padding:8px 8px 8px 18px;display:flex;gap:14px;align-items:center;z-index:20;max-width:calc(100% - 400px);line-height:1.25;box-shadow:0 8px 24px #0006}
+#toast button{background:#ffffff22;border:0;color:#fff}
+#empty{position:absolute;inset:0;display:grid;place-items:center;padding:20px;overflow:auto;background:var(--field);color:var(--onfield);text-align:center}
+#empty h2{text-wrap:balance;font-size:clamp(32px,5vw,46px);line-height:1.05;margin:18px auto 12px;max-width:15em}#empty p{max-width:54ch;margin:0 auto 20px;font-size:17px}#empty svg{width:min(460px,100%);height:auto}
+#empty div div{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}#empty button{color:var(--ink)}#empty button.go{background:var(--hotline);border-color:var(--hotline);color:#241007}
+#insp{grid-column:3;width:320px;overflow:auto;padding:14px 16px 24px;border-left:1px solid var(--edge);background:var(--chrome)}
+#insp .top{display:flex;align-items:start;justify-content:space-between;gap:8px}#insp .top h2{padding-top:10px;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stackf{display:grid;gap:10px}
+#insp li{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#insp li .who{border:0;background:none;padding:0;text-align:left;flex:1;font-weight:600;min-width:110px;line-height:1.2}#insp li .who:hover{text-decoration:underline}#insp li select{width:118px;font-size:16px}
+dialog{border:0;border-radius:18px;padding:22px;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--chrome);color:var(--ink);box-shadow:0 20px 60px #0008}
+dialog::backdrop{background:#06150ea8}dialog h2{font-size:24px;margin-bottom:4px}dialog form{display:grid;gap:12px}dialog p{margin:0}dialog ol{margin:0;padding-left:20px;display:grid;gap:12px}dialog li>textarea,dialog li>input{margin:8px 0}dialog li>textarea{font:14px/1.4 ui-monospace,monospace}a{color:var(--go)}
+.acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 84px 104px;gap:8px}.pre{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:15px}.pre.err{color:var(--hot);font-weight:500}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}legend{font-weight:600;padding:0;margin-bottom:6px}
+#famb{display:none}
+@media(max-width:1000px){#toast{bottom:68px;max-width:calc(100% - 28px)}body{grid-template-columns:0 minmax(0,1fr) auto}#side{position:fixed;left:0;top:61px;bottom:0;width:280px;transform:translateX(-102%);visibility:hidden}#side.open{transform:none;visibility:visible;box-shadow:10px 0 30px #0005}#famb{display:block}h1{display:none}#find{flex:1}header{padding:8px 12px}#insp{width:300px}}
+@media(max-width:700px){#toast{position:fixed}#insp{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:52dvh;border-left:0;border-top:1px solid var(--edge);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px #0005;z-index:6}header{flex-wrap:wrap;gap:6px}header button{padding:0 7px;font-size:15px}#find{order:9;flex:1 0 100%;width:100%}#side{top:111px}.row{grid-template-columns:minmax(0,1fr) 108px}.row>:first-child{grid-column:1/-1}#famb{margin-right:auto}}
+</style>
+<style id="svgcss">
+text{font-family:"Familjen Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.plot{fill:var(--plot)}.sname{font-size:20px;font-weight:700}.scount{font-size:14px;fill:var(--dim)}
+.ln{fill:none;stroke:var(--line);stroke-width:2}.dash{stroke-dasharray:6 5}
+.box{fill:var(--card);stroke:var(--edge);stroke-width:1.5}.sel .box{stroke:var(--hotline);stroke-width:3}.me .box{stroke:var(--go);stroke-width:2.5}.sel.me .box{stroke:var(--hotline)}
+.nm{font-size:16px;font-weight:600}.yr{font-size:13px;fill:var(--dim)}.ini{font-size:14px;font-weight:700;fill:#fff;text-anchor:middle}
+.ghost rect{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:6 5}.ghost text{font-size:14px;fill:var(--dim);text-anchor:middle}
+.off{opacity:.38}.mk{fill:none;stroke:var(--hotline);stroke-width:3;stroke-dasharray:9 7}
+.lk rect{fill:var(--hotline)}.lk text{font-size:14px;font-weight:600;fill:#241007;text-anchor:middle}
+.add rect{fill:var(--go)}.add text{font-size:14px;font-weight:600;fill:var(--goink);text-anchor:middle}
+[data-p],[data-h],[data-lk],[data-add],[data-ghost]{cursor:pointer}[data-h]{cursor:move}
+g:focus{outline:none}g:focus-visible .box,g:focus-visible>rect{stroke:var(--hotline);stroke-width:4}
+</style>
+</head>
+<body>
+<header>
+  <h1>Family tree maker</h1>
+  <button id="famb" aria-expanded="false">Families</button>
+  <div id="find"><input id="q" type="search" placeholder="Find a person" aria-label="Find a person" autocomplete="off"><div id="hits" hidden></div></div>
+  <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+  <button id="newf" class="go">New family</button>
+  <div id="menuwrap"><button id="menub" aria-haspopup="true" aria-expanded="false">File</button><div id="menu" hidden>
+    <button data-m="share">Share with my family</button><button data-m="days" data-shared>Go back to an earlier day</button><button data-m="stop" data-shared>Stop using the shared tree here</button><button data-m="backup">Save a backup file</button><button data-m="open">Open a backup or GEDCOM file</button><button data-m="png">Save the tree as a picture</button><button data-m="ged">Export GEDCOM (for other tree sites)</button><button data-m="demo">Look at the example family</button><button data-m="clear" class="bad">Delete everything</button></div></div>
+  <input id="file" type="file" accept=".json,.ged,.gedcom" hidden>
+</header>
+<nav id="side" aria-label="Families"><h2>Families</h2><ul id="silos"></ul>
+  <h3>Possible connections</h3><div id="maybes"></div><button id="linkb" style="width:100%">Link two people</button>
+  <div id="joinedw"><h3>Joined families</h3><div id="joined"></div></div>
+  <h3 id="dataw">Your data</h3><p class="note" id="saved" role="status"></p><button id="shareb" class="go" style="width:100%;margin-bottom:8px">Share with my family</button><button id="bk2" style="width:100%">Save a backup file</button></nav>
+<main id="stage"><svg id="svg" role="group" aria-label="Family tree canvas"><defs><pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.6" fill="var(--fielddot)"/></pattern></defs><rect width="100%" height="100%" fill="url(#dots)"/><g id="world"><g id="plots"></g><g id="links"></g><g id="cards"></g><g id="tags"></g><g id="adds"></g></g></svg>
+  <div id="zoom"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="zf">Show all</button><button id="tidy">Tidy up</button></div>
+  <div id="bar" hidden><span id="bart"></span><button id="barb"></button></div>
+  <div id="empty" hidden><div>
+    <svg viewBox="0 0 460 190" aria-hidden="true"><g fill="none" stroke="var(--plot)" stroke-width="3"><path d="M75 50h70M110 50v45M60 125V95h100v30M340 50h50M365 50v75"/><path d="M182 143C240 180 285 180 343 143" stroke="var(--hotline)" stroke-width="4" stroke-dasharray="9 8"/></g><g fill="var(--plot)"><circle cx="65" cy="50" r="24"/><circle cx="155" cy="50" r="24"/><circle cx="60" cy="143" r="24"/><circle cx="320" cy="50" r="24"/><circle cx="410" cy="50" r="24"/></g><g fill="var(--hotline)"><circle cx="160" cy="143" r="24"/><circle cx="365" cy="143" r="24"/></g></svg>
+    <h2>Start with one family you’re sure about</h2>
+    <p>Add parents and their children. Add other branches as separate families, even if you don’t know how they fit yet. Join them when someone confirms the link.</p>
+    <div><button class="go" id="e1">Add a family</button><button id="e2">Look at an example</button><button id="e3">Open a file</button></div></div></div>
+  <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+</main>
+<aside id="insp" hidden aria-label="Person details">
+  <div class="top"><h2 id="iname"></h2><button class="x" id="iclose" aria-label="Close">×</button></div>
+  <p class="note" id="ikin"></p>
+  <div class="two"><button data-add="parent">Add parent</button><button data-add="partner">Add spouse</button><button data-add="sibling">Add sibling</button><button data-add="child">Add child</button></div>
+  <button id="ilink" class="go" style="width:100%;margin-top:8px">Link to someone in another family</button>
+  <h3>Details</h3>
+  <div class="stackf" id="fields"><label>Name<input id="f-name"></label><label>Birth surname, if different<input id="f-maiden"></label>
+  <div class="two"><label>Born<input id="f-birth" placeholder="1932"></label><label>Died<input id="f-death"></label></div>
+  <div class="two"><label>Gender<select id="f-sex"><option value="">Not set</option><option value="m">Male</option><option value="f">Female</option></select></label><label>Birthplace<input id="f-place"></label></div>
+  <label>Notes<textarea id="f-notes" rows="3"></textarea></label></div>
+  <div id="rels"></div><h3>More</h3><div class="stackf"><button id="ime"></button><button id="isplit">Move this branch to its own family</button><button id="idel" class="bad">Remove this person</button></div>
+</aside>
+<dialog id="dlg"><form id="form" method="dialog"></form></dialog>
+<script>
+/* Family data and the rules for changing it. No page code here.
+   people: who exists.  fams: a couple (0, 1 or 2 partners) and their children.
+   silos: separate families on the canvas. A joined silo keeps its record and points `into` the one it joined.
+   links: a suspected ("maybe") or confirmed ("joined") connection: person b is <kind> person a. */
+const Model = (() => {
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const blank = () => ({ v: 1, people: {}, fams: {}, silos: {}, links: {}, me: null });
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const fail = m => { throw Object.assign(new Error(m), { rule: true }); };
+  const vals = Object.values;
+  const nm = (D, id) => D.people[id]?.name || 'Unnamed';
+  const kidIds = f => f.kids.map(k => k.id);
+
+  const root = (D, s) => { for (let i = 0; i < 99 && D.silos[s]?.into && D.silos[D.silos[s].into]; i++) s = D.silos[s].into; return s; };
+  const siloOf = (D, p) => root(D, D.people[p]?.silo);
+  const inSilo = (D, s) => Object.keys(D.people).filter(p => siloOf(D, p) === s);
+  const parentFams = (D, p) => vals(D.fams).filter(f => f.kids.some(k => k.id === p));
+  const partnerFams = (D, p) => vals(D.fams).filter(f => f.partners.includes(p));
+
+  function addSilo(D, name) {
+    const used = vals(D.silos).map(s => s.color); let c = 0;
+    while (used.includes(c) && c < 7) c++;
+    if (used.length >= 8) c = used.length % 8;
+    const s = { id: uid(), name: name || 'New family', color: c, at: Date.now() + vals(D.silos).length };
+    D.silos[s.id] = s; return s;
+  }
+  function addPerson(D, silo, o) {
+    const p = { id: uid(), silo, name: '', maiden: '', sex: '', birth: '', death: '', place: '', notes: '', at: Date.now(), ...o };
+    D.people[p.id] = p; return p;
+  }
+  const addFam = (D, partners, kids, o) => { const f = { id: uid(), partners, kids, status: 'married', year: '', at: Date.now(), ...o }; D.fams[f.id] = f; return f; };
+
+  function component(D, start) {
+    const seen = new Set([start]), todo = [start], by = {};
+    for (const f of vals(D.fams)) for (const m of [...f.partners, ...kidIds(f)]) (by[m] ||= []).push(f);
+    while (todo.length) for (const f of by[todo.pop()] || []) for (const m of [...f.partners, ...kidIds(f)]) if (!seen.has(m)) { seen.add(m); todo.push(m); }
+    return seen;
+  }
+
+  function moveKids(from, to) { for (const k of from.kids) if (!to.kids.some(x => x.id === k.id)) to.kids.push(k); }
+  /* Drop dead references, then combine records that describe the same couple. */
+  function clean(D) {
+    for (const f of vals(D.fams)) {
+      f.partners = [...new Set(f.partners)].filter(p => D.people[p]);
+      f.kids = f.kids.filter((k, i, a) => D.people[k.id] && a.findIndex(x => x.id === k.id) === i);
+    }
+    for (let again = true; again;) {
+      again = false;
+      const fs = vals(D.fams);
+      outer: for (const f of fs) for (const g of fs) {
+        if (f === g || !f.partners.every(p => g.partners.includes(p))) continue;
+        const sameCouple = f.partners.length === 2;
+        const shareKid = f.kids.some(k => g.kids.some(x => x.id === k.id && x.type === k.type));
+        if (sameCouple || shareKid) { moveKids(f, g); delete D.fams[f.id]; again = true; break outer; }
+      }
+    }
+    for (const f of vals(D.fams)) if (f.partners.length + f.kids.length < 2) delete D.fams[f.id];
+    for (const l of vals(D.links)) if (!D.people[l.a] || !D.people[l.b] && !(l.was && l.status === 'joined')) delete D.links[l.id];
+    if (D.me && !D.people[D.me]) D.me = null;
+  }
+  function descendants(D, p) {
+    const seen = new Set(), todo = [p];
+    while (todo.length) { const x = todo.pop(); for (const f of partnerFams(D, x)) for (const k of kidIds(f)) if (!seen.has(k)) { seen.add(k); todo.push(k); } }
+    return seen;
+  }
+  function check(D, ids) {
+    for (const p of ids) {
+      const d = descendants(D, p);
+      if (d.has(p)) fail(`That would make ${nm(D, p)} their own ancestor.`);
+      for (const f of partnerFams(D, p)) for (const q of f.partners) if (d.has(q)) fail(`That would pair ${nm(D, p)} with their own descendant, ${nm(D, q)}.`);
+    }
+  }
+
+  function linkChild(D, par, kid, famId, type = 'birth') {
+    const want = D.fams[famId]?.partners.includes(par) ? D.fams[famId] : null;
+    const has = parentFams(D, kid);
+    if (has.some(f => f.partners.includes(par))) fail(`${nm(D, par)} is already a parent of ${nm(D, kid)}.`);
+    const own = type === 'birth' ? has.find(f => f.kids.some(k => k.id === kid && (k.type === 'birth' || !k.type))) || has.find(f => f.partners.length < 2) : null;
+    if (own) {
+      if (own.partners.length > 1) fail(`${nm(D, kid)} already has two parents: ${own.partners.map(p => nm(D, p)).join(' and ')}. If one of them is the same person as ${nm(D, par)}, link those two instead.`);
+      if (want) {
+        if (!own.partners.every(p => want.partners.includes(p))) fail(`${nm(D, kid)}’s recorded parent, ${nm(D, own.partners[0])}, isn’t part of that couple. Choose a different other parent.`);
+        moveKids(own, want); delete D.fams[own.id];
+      } else own.partners.push(par);
+    } else if (want) want.kids.push({ id: kid, type });
+    else if (partnerFams(D, par).some(f => f.partners.length === 1)) partnerFams(D, par).find(f => f.partners.length === 1).kids.push({ id: kid, type });
+    else addFam(D, [par], [{ id: kid, type }]);
+  }
+  function linkSibling(D, a, b, type = 'birth') {
+    const fa = parentFams(D, a)[0], fb = parentFams(D, b)[0];
+    if (fa && fa === fb) fail(`${nm(D, a)} and ${nm(D, b)} are already siblings.`);
+    if (!fa && !fb) addFam(D, [], [{ id: a, type: 'birth' }, { id: b, type }]);
+    else if (!fb) fa.kids.push({ id: b, type });
+    else if (!fa) fb.kids.push({ id: a, type: 'birth' });
+    else {
+      const [s, t] = fa.partners.length <= fb.partners.length ? [fa, fb] : [fb, fa];
+      if (!s.partners.every(p => t.partners.includes(p))) fail(`Both already have parents recorded. Link their parents instead, for example as the same person.`);
+      moveKids(s, t); delete D.fams[s.id];
+    }
+  }
+  function linkSame(D, a, b) {
+    const A = D.people[a], B = D.people[b];
+    if (vals(D.fams).some(f => f.partners.includes(a) && f.partners.includes(b))) fail('They are recorded as a couple, so they can’t be the same person.');
+    if (vals(D.fams).some(f => f.kids.some(k => k.id === a) && f.kids.some(k => k.id === b))) fail('They are recorded as siblings. Remove one of them instead.');
+    for (const k of ['maiden', 'sex', 'birth', 'death', 'place']) A[k] ||= B[k];
+    if (!A.name) A.name = B.name;
+    A.notes = [...new Set([A.notes, B.notes, B.name && B.name !== A.name ? 'Also known as ' + B.name : ''])].filter(Boolean).join('\n');
+    for (const f of vals(D.fams)) { f.partners = f.partners.map(p => p === b ? a : p); for (const k of f.kids) if (k.id === b) k.id = a; }
+    for (const l of vals(D.links)) { if (l.a === b) l.a = a; if (l.b === b && !l.was) l.b = a; if (l.a === l.b) delete D.links[l.id]; }
+    if (D.me === b) D.me = a;
+    delete D.people[b];
+  }
+  /* b is <kind> a */
+  function relate(D, { a, b, kind, other, type, status }) {
+    if (!D.people[a] || !D.people[b]) fail('Choose two people.');
+    if (a === b) fail('Choose two different people.');
+    if (kind === 'parent') linkChild(D, b, a, other, type);
+    else if (kind === 'child') linkChild(D, a, b, other, type);
+    else if (kind === 'sibling') linkSibling(D, a, b, type);
+    else if (kind === 'same') linkSame(D, a, b);
+    else if (kind === 'partner') {
+      if (partnerFams(D, a).some(f => f.partners.includes(b))) fail('They are already recorded as a couple.');
+      const f = D.fams[other];
+      if (f && f.partners.length === 1 && f.partners[0] === a) {
+        for (const g of partnerFams(D, a)) if (g !== f && g.partners.length === 1) { moveKids(g, f); delete D.fams[g.id]; }
+        f.partners.push(b); f.status = status || 'married'; }
+      else addFam(D, [a, b], [], { status: status || 'married' });
+    } else fail('Choose how they are related before joining.');
+    clean(D); check(D, [a, b].filter(p => D.people[p]));
+  }
+
+  /* The family with "me" in it, or else the bigger one, keeps its name and takes the other in. */
+  const FLIP = { parent: 'child', child: 'parent' };
+  function join(D, link) {
+    const sA = siloOf(D, link.a), sB = siloOf(D, link.b), rank = s => (D.me && siloOf(D, D.me) === s ? 1e6 : 0) + inSilo(D, s).length;
+    if (sA !== sB && D.people[link.a] && D.people[link.b] && rank(sB) > rank(sA)) link = { ...link, a: link.b, b: link.a, kind: FLIP[link.kind] || link.kind };
+    const { a, b } = link, sa = siloOf(D, a), sb = siloOf(D, b);
+    const L = { ...link, id: link.id || uid(), status: 'joined', at: Date.now(), sa, sb: sb === sa ? null : sb, bIds: sb === sa ? [] : inSilo(D, sb), was: link.kind === 'same' ? clone(D.people[b]) : null, aWas: link.kind === 'same' ? clone(D.people[a]) : null };
+    delete D.links[L.id];
+    relate(D, link);
+    D.links[L.id] = L;
+    if (L.sb) D.silos[sb].into = sa;
+    return L;
+  }
+  /* Take a joined family back out. People added since the join stay with whichever side they hang from. */
+  function separate(D, id) {
+    const L = D.links[id], B = new Set(L.bIds);
+    if (!D.silos[L.sb]) fail('That family no longer exists.');
+    let twin = null;
+    if (L.was && D.people[L.a]) {
+      twin = D.people[L.was.id] = clone(L.was);
+      const A = D.people[L.a];
+      for (const k of ['maiden', 'sex', 'birth', 'death', 'place', 'notes']) if (!L.aWas[k] && A[k] === L.was[k]) A[k] = L.aWas[k];
+      if (A.notes !== L.aWas.notes) A.notes = A.notes.split('\n').filter(t => t !== 'Also known as ' + L.was.name && (t !== L.was.notes || t === L.aWas.notes)).join('\n');
+    }
+    const oldA = p => !B.has(p) && D.people[p] && D.people[p].at < L.at && p !== L.a;
+    for (const f of vals(D.fams)) {
+      const all = [...f.partners, ...kidIds(f)], hasB = all.some(p => B.has(p)), hasA = all.some(p => oldA(p) || (!twin && p === L.a));
+      if (!hasB) continue;
+      if (!hasA) { if (twin) { f.partners = f.partners.map(p => p === L.a ? twin.id : p); for (const k of f.kids) if (k.id === L.a) k.id = twin.id; } continue; }
+      const isB = p => B.has(p), bp = f.partners.filter(isB), bk = f.kids.filter(k => isB(k.id)), loose = k => !isB(k.id) && !oldA(k.id) && k.id !== L.a;
+      if (twin && f.partners.includes(L.a)) bp.push(twin.id);
+      if (twin && f.kids.some(k => k.id === L.a)) bk.push({ id: twin.id, type: 'birth' });
+      const goes = f.partners.length && f.partners.every(isB) ? f.kids.filter(loose) : [];
+      f.partners = f.partners.filter(p => !isB(p)); f.kids = f.kids.filter(k => !isB(k.id) && !goes.includes(k));
+      addFam(D, bp, [...bk, ...goes], { status: f.status, year: f.year });
+    }
+    delete D.links[id]; delete D.silos[L.sb].into;
+    clean(D);
+    const seeds = [...B, twin?.id].filter(p => D.people[p]), side = new Set();
+    for (const s of seeds) if (!side.has(s)) for (const p of component(D, s)) side.add(p);
+    const still = side.has(L.a);
+    if (still) { D.silos[L.sb].into = root(D, L.sa); }
+    else for (const p of Object.keys(D.people)) {
+      if (side.has(p)) { if (siloOf(D, p) !== L.sb) D.people[p].silo = L.sb; }
+      else if (siloOf(D, p) === L.sb) D.people[p].silo = root(D, L.sa);
+    }
+    return { still };
+  }
+  function removePerson(D, p) { delete D.people[p]; clean(D); }
+  function removeSilo(D, s) {
+    const gone = Object.keys(D.silos).filter(x => root(D, x) === s);
+    for (const p of inSilo(D, s)) delete D.people[p];
+    for (const x of gone) delete D.silos[x];
+    clean(D);
+  }
+  function splitBranch(D, p) {
+    const s = addSilo(D, nm(D, p) + '’s family');
+    for (const q of component(D, p)) D.people[q].silo = s.id;
+    return s;
+  }
+
+  /* ---- "How is this person related to me?" ---- */
+  function ancestors(D, p) {
+    const out = new Map([[p, 0]]), q = [p];
+    while (q.length) { const x = q.shift(), d = out.get(x);
+      for (const f of parentFams(D, x)) { if (['step', 'foster'].includes(f.kids.find(k => k.id === x).type)) continue;
+        for (const y of f.partners.length ? f.partners : ['?' + f.id]) if (!out.has(y)) { out.set(y, d + 1); if (y[0] !== '?') q.push(y); } } }
+    return out;
+  }
+  const word = (sex, m, f, u) => sex === 'm' ? m : sex === 'f' ? f : u;
+  const greats = n => n > 3 ? n + '×-great-' : 'great-'.repeat(n);
+  const ord = n => ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'][n] || n + 'th';
+  function blood(D, anc, me, p) {
+    const B = ancestors(D, p); let best = null;
+    for (const [x, i] of anc) if (B.has(x)) { const j = B.get(x); if (!best || i + j < best[0] + best[1]) best = [i, j]; }
+    if (!best) return null;
+    const [i, j] = best, s = D.people[p].sex;
+    if (!i && !j) return 'you';
+    if (!j) return i === 1 ? word(s, 'father', 'mother', 'parent') : greats(i - 2) + word(s, 'grandfather', 'grandmother', 'grandparent');
+    if (!i) return j === 1 ? word(s, 'son', 'daughter', 'child') : greats(j - 2) + word(s, 'grandson', 'granddaughter', 'grandchild');
+    if (i === 1 && j === 1) { const full = parentFams(D, me).some(f => f.kids.some(k => k.id === p)); return (full ? '' : 'half-') + word(s, 'brother', 'sister', 'sibling'); }
+    if (j === 1) return greats(i - 2) + word(s, 'uncle', 'aunt', 'aunt or uncle');
+    if (i === 1) return greats(j - 2) + word(s, 'nephew', 'niece', 'niece or nephew');
+    const n = Math.min(i, j) - 1, r = Math.abs(i - j);
+    return ord(n) + ' cousin' + (r ? r === 1 ? ' once removed' : r === 2 ? ' twice removed' : ` ${r} times removed` : '');
+  }
+  function kinship(D) {
+    const me = D.me, out = {}; if (!D.people[me]) return out;
+    const anc = ancestors(D, me), mine = component(D, me), b = {};
+    for (const p of mine) b[p] = blood(D, anc, me, p);
+    const sp = p => partnerFams(D, p).filter(f => f.partners.length === 2).map(f => [f.partners.find(x => x !== p), f]);
+    const wed = (p, f) => (f.status === 'divorced' ? 'former ' : '') + (f.status === 'partners' ? 'partner' : word(D.people[p].sex, 'husband', 'wife', 'spouse'));
+    const ms = sp(me).map(([q, f]) => [q, f, ancestors(D, q)]);
+    for (const p of mine) {
+      if (b[p] === 'you') { out[p] = 'You'; continue; }
+      if (b[p]) { out[p] = 'Your ' + b[p]; continue; }
+      const direct = ms.find(([q]) => q === p); if (direct) { out[p] = 'Your ' + wed(p, direct[1]); continue; }
+      const via = sp(p).find(([q]) => b[q]); if (via) { out[p] = `Your ${b[via[0]]}’s ${wed(p, via[1])}`; continue; }
+      for (const [q, f, an] of ms) { const r = blood(D, an, q, p); if (r) { out[p] = `Your ${wed(q, f)}’s ${r}`; break; } }
+    }
+    return out;
+  }
+
+  /* ---- GEDCOM, the exchange format other family tree sites use ---- */
+  function toGedcom(D) {
+    const o = ['0 HEAD', '1 SOUR FamilyTreeMaker', '1 GEDC', '2 VERS 5.5.1', '2 FORM LINEAGE-LINKED', '1 CHAR UTF-8'], pid = {}, fid = {};
+    Object.keys(D.people).forEach((p, i) => pid[p] = `@I${i + 1}@`); Object.keys(D.fams).forEach((f, i) => fid[f] = `@F${i + 1}@`);
+    const one = s => String(s).replace(/\s*\n\s*/g, ' '), P = { adopted: 'adopted', foster: 'foster', step: 'step' };
+    for (const p of vals(D.people)) {
+      o.push(`0 ${pid[p.id]} INDI`, '1 NAME ' + one(p.name));
+      if (p.maiden) o.push('1 NAME ' + one(p.maiden), '2 TYPE maiden');
+      if (p.sex) o.push('1 SEX ' + p.sex.toUpperCase());
+      if (p.birth || p.place) { o.push('1 BIRT'); if (p.birth) o.push('2 DATE ' + one(p.birth)); if (p.place) o.push('2 PLAC ' + one(p.place)); }
+      if (p.death) o.push('1 DEAT', '2 DATE ' + one(p.death));
+      if (p.notes) p.notes.split('\n').forEach((t, i) => o.push((i ? '2 CONT ' : '1 NOTE ') + t));
+      for (const f of parentFams(D, p.id)) { o.push('1 FAMC ' + fid[f.id]); const t = P[f.kids.find(k => k.id === p.id).type]; if (t) o.push('2 PEDI ' + t); }
+      for (const f of partnerFams(D, p.id)) o.push('1 FAMS ' + fid[f.id]);
+    }
+    for (const f of vals(D.fams)) {
+      o.push(`0 ${fid[f.id]} FAM`);
+      const ps = [...f.partners], wifeFirst = D.people[ps[0]]?.sex === 'f' && (ps.length < 2 || D.people[ps[1]].sex !== 'f');
+      ps.forEach((p, i) => o.push(`1 ${(i === 0) !== wifeFirst ? 'HUSB' : 'WIFE'} ${pid[p]}`));
+      f.kids.forEach(k => o.push('1 CHIL ' + pid[k.id]));
+      if (ps.length === 2 && f.status !== 'partners') { o.push('1 MARR'); if (f.year) o.push('2 DATE ' + one(f.year)); }
+      if (f.status === 'divorced') o.push('1 DIV Y');
+    }
+    return [...o, '0 TRLR'].join('\r\n');
+  }
+  function fromGedcom(D, text, name) {
+    const recs = []; const st = [];
+    for (const ln of text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/)) {
+      const m = /^\s*(\d+)\s+(?:(@[^@]+@)\s+)?(\w+)(?: (.*))?$/.exec(ln); if (!m) continue;
+      const n = { id: m[2], tag: m[3], val: m[4] || '', sub: [] }, l = +m[1];
+      if (l === 0) recs.push(n); else st[l - 1]?.sub.push(n);
+      st[l] = n; st.length = l + 1;
+    }
+    const get = (n, t) => n?.sub.find(x => x.tag === t), val = (n, t) => get(n, t)?.val || '';
+    const full = n => n ? n.val + n.sub.map(c => c.tag === 'CONT' ? '\n' + c.val : c.tag === 'CONC' ? c.val : '').join('') : '';
+    const ppl = recs.filter(r => r.tag === 'INDI'); if (!ppl.length) fail('No people were found in that file.');
+    const s = addSilo(D, name), map = {}, pedi = {};
+    for (const r of ppl) {
+      const names = r.sub.filter(x => x.tag === 'NAME'), mdn = names.find(n => val(n, 'TYPE').toLowerCase() === 'maiden'), main = names.find(n => n !== mdn), notes = r.sub.filter(x => x.tag === 'NOTE' && !/^@/.test(x.val)).map(full).join('\n');
+      const sx = val(r, 'SEX').toLowerCase()[0], b = get(r, 'BIRT'), d = get(r, 'DEAT');
+      map[r.id] = addPerson(D, s.id, { name: (main?.val || '').replace(/\//g, ' ').replace(/\s+/g, ' ').trim(), maiden: mdn ? mdn.val.replace(/\//g, '').trim() : '', sex: sx === 'm' || sx === 'f' ? sx : '', birth: val(b, 'DATE'), place: val(b, 'PLAC'), death: val(d, 'DATE') || (d ? 'Yes' : ''), notes }).id;
+      for (const c of r.sub.filter(x => x.tag === 'FAMC')) pedi[r.id + c.val] = val(c, 'PEDI').toLowerCase();
+    }
+    for (const r of recs.filter(x => x.tag === 'FAM')) {
+      const at = t => r.sub.filter(x => x.tag === t && map[x.val]);
+      const ps = [...at('HUSB'), ...at('WIFE')].map(x => map[x.val]).slice(0, 2);
+      addFam(D, ps, at('CHIL').map(x => { const t = pedi[x.val + r.id]; return { id: map[x.val], type: ['adopted', 'foster', 'step'].includes(t) ? t : 'birth' }; }), { status: get(r, 'DIV') ? 'divorced' : 'married', year: val(get(r, 'MARR'), 'DATE') });
+    }
+    clean(D); check(D, Object.values(map)); return s;
+  }
+
+  /* Accept only well-formed backups; rebuild every record so nothing unexpected gets in. */
+  function sanitize(x, lenient) {
+    if (!x || typeof x.people !== 'object' || typeof x.fams !== 'object' || typeof x.silos !== 'object') fail('That isn’t a family tree backup file.');
+    const D = blank(), T = v => v == null ? '' : String(v), N = v => Number.isFinite(v) ? v : 0, ok = k => /^[\w-]{1,40}$/.test(k) && k !== '__proto__';
+    for (const [id, s] of Object.entries(x.silos)) if (ok(id) && s) { D.silos[id] = { id, name: T(s.name), color: (N(s.color) | 0) & 7, at: N(s.at) }; if (Number.isFinite(s.x) && Number.isFinite(s.y)) Object.assign(D.silos[id], { x: s.x, y: s.y }); if (ok(T(s.into)) && x.silos[s.into] && s.into !== id) D.silos[id].into = s.into; }
+    const person = (id, p) => ({ id, silo: T(p.silo), name: T(p.name), maiden: T(p.maiden), sex: ['m', 'f'].includes(p.sex) ? p.sex : '', birth: T(p.birth), death: T(p.death), place: T(p.place), notes: T(p.notes), at: N(p.at) });
+    for (const [id, p] of Object.entries(x.people)) if (ok(id) && p) { const q = D.people[id] = person(id, p); if (!D.silos[q.silo]) q.silo = (Object.keys(D.silos)[0] || addSilo(D, 'Family').id); }
+    for (const [id, f] of Object.entries(x.fams)) if (ok(id) && f && Array.isArray(f.partners) && Array.isArray(f.kids)) D.fams[id] = { id, partners: f.partners.map(T).slice(0, 2), kids: f.kids.map(k => ({ id: T(k?.id), type: ['adopted', 'step', 'foster'].includes(k?.type) ? k.type : 'birth' })), status: ['partners', 'divorced'].includes(f.status) ? f.status : 'married', year: T(f.year), at: N(f.at) };
+    for (const [id, l] of Object.entries(x.links || {})) if (ok(id) && l) D.links[id] = { id, a: T(l.a), b: T(l.b), kind: ['same', 'parent', 'child', 'partner', 'sibling'].includes(l.kind) ? l.kind : 'unsure', other: T(l.other), note: T(l.note), status: l.status === 'joined' ? 'joined' : 'maybe', at: N(l.at), sa: T(l.sa), sb: ok(T(l.sb)) && D.silos[l.sb] ? l.sb : null, bIds: Array.isArray(l.bIds) ? l.bIds.map(T) : [], was: l.was && ok(T(l.was.id)) ? person(l.was.id, l.was) : null, aWas: l.aWas ? person(T(l.a), l.aWas) : null };
+    for (const l of vals(D.links)) if (l.was && !l.aWas) l.aWas = person(l.a, {});
+    if (D.people[x.me]) D.me = x.me;
+    clean(D); if (!lenient) check(D, Object.keys(D.people)); return D;
+  }
+  /* Add another tree next to this one, with fresh ids so nothing collides. */
+  function addTree(D, X) {
+    const map = {}; for (const k of ['people', 'fams', 'silos', 'links']) for (const id in X[k]) map[id] = uid();
+    const walk = v => Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, w]) => [map[k] || k, ['name', 'notes', 'note', 'maiden', 'place', 'birth', 'death', 'year'].includes(k) ? w : walk(w)])) : typeof v === 'string' && Object.hasOwn(map, v) ? map[v] : v;
+    const Y = walk(X); for (const s of vals(Y.silos)) { delete s.x; delete s.y; }
+    for (const k of ['people', 'fams', 'silos', 'links']) Object.assign(D[k], Y[k]);
+    D.me ||= Y.me; return vals(Y.silos);
+  }
+
+  return { uid, blank, clone, root, siloOf, inSilo, parentFams, partnerFams, addSilo, addPerson, addFam, component, clean, check, relate, join, separate, removePerson, removeSilo, splitBranch, kinship, toGedcom, fromGedcom, sanitize, addTree, nm };
+})();
+if (typeof module !== 'undefined') module.exports = Model;
+</script>
+<script>
+/* Places one family on a grid of generations.
+   Couples sit side by side; each family unit hangs its children beneath it. Works for remarriages,
+   for both spouses having parents on the chart, and for branches that aren't connected to each other. */
+const Layout = (() => {
+  const W = 226, H = 74, CG = 34, UG = 34, V = 104;
+
+  /* Closest positions to `want` that keep order and minimum spacing (weighted isotonic regression). */
+  function spread(us, want, wt) {
+    let c = 0; const cum = us.map((u, i) => { if (i) c += us[i - 1].w + UG; return c; }), st = [];
+    us.forEach((u, i) => {
+      let b = { v: want[i] - cum[i], w: wt[i], n: 1 };
+      while (st.length && st[st.length - 1].v > b.v) { const a = st.pop(); b = { v: (a.v * a.w + b.v * b.w) / (a.w + b.w), w: a.w + b.w, n: a.n + b.n }; }
+      st.push(b);
+    });
+    let i = 0; for (const b of st) for (let k = 0; k < b.n; k++, i++) us[i].x = b.v + cum[i];
+  }
+
+  function component(ids, fams) {
+    const adj = {}, gen = {};
+    for (const f of fams) for (const m of [...f.ps, ...f.ks]) (adj[m] ||= []).push(f);
+    gen[ids[0]] = 0; const q = [ids[0]];
+    while (q.length) { const x = q.shift(); for (const f of adj[x] || []) { const up = f.ps.includes(x) ? gen[x] : gen[x] - 1;
+      for (const p of f.ps) if (!(p in gen)) { gen[p] = up; q.push(p); } for (const k of f.ks) if (!(k in gen)) { gen[k] = up + 1; q.push(k); } } }
+    /* Push generations down until every child is below its parents. A marriage loop across generations
+       can make that impossible; then keep the first guess rather than stretching forever. */
+    const guess = { ...gen }; let ch = true;
+    for (let n = 0; ch && n < ids.length + 5; n++) { ch = false; for (const f of fams) {
+      const g = Math.max(...f.ps.map(p => gen[p])); for (const p of f.ps) if (gen[p] < g) { gen[p] = g; ch = true; }
+      for (const k of f.ks) if (gen[k] <= g) { gen[k] = g + 1; ch = true; } } }
+    if (ch) Object.assign(gen, guess);
+    const lo = Math.min(...ids.map(i => gen[i])); for (const i of ids) gen[i] -= lo;
+
+    const unit = {}, units = [];
+    for (const id of ids) if (!unit[id]) {
+      const near = x => (adj[x] || []).filter(f => f.ps.includes(x) && f.ps.length > 1).flatMap(f => f.ps.filter(p => p !== x && gen[p] === gen[x]));
+      const all = [id]; for (const x of all) for (const y of near(x)) if (!all.includes(y)) all.push(y);
+      const first = (adj[id] || []).find(f => f.ps.includes(id) && f.ps.length > 1);
+      const start = all.length === 2 && all.includes(first.ps[0]) ? first.ps[0] : all.find(x => new Set(near(x)).size === 1) || id;
+      const m = [], go = x => { if (m.includes(x)) return; m.push(x); near(x).forEach(go); }; go(start);
+      const u = { m, g: gen[id], w: m.length * W + (m.length - 1) * CG, x: 0 }; units.push(u); m.forEach(x => unit[x] = u);
+    }
+    const left = p => unit[p].x + unit[p].m.indexOf(p) * (W + CG), mid = p => left(p) + W / 2;
+    const fx = f => f.ps.length > 1 ? Math.max(...f.ps.map(left)) - CG / 2 : mid(f.ps[0]);
+    const rows = Array.from({ length: Math.max(...units.map(u => u.g)) + 1 }, () => []);
+    const seen = new Set(), visit = u => { if (seen.has(u)) return; seen.add(u); rows[u.g].push(u);
+      for (const p of u.m) for (const f of adj[p] || []) if (f.ps.includes(p)) for (const k of f.ks) { visit(unit[k]); for (const s of unit[k].m) for (const g of adj[s] || []) if (g.ks.includes(s)) g.ps.forEach(x => visit(unit[x])); } };
+    [...units].sort((a, b) => a.g - b.g).forEach(visit);
+    rows.forEach(r => { let x = 0; for (const u of r) { u.x = x; x += u.w + UG; } });
+
+    const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+    const wants = (u, dir) => { const d = []; for (const p of u.m) for (const f of adj[p] || []) {
+      if (dir !== 'up' && f.ks.includes(p)) d.push(fx(f) - (mid(p) - u.x));
+      if (dir !== 'down' && f.ps.includes(p) && f.ks.length && p === f.ps[0]) d.push(mean(f.ks.map(mid)) - (fx(f) - u.x)); } return d; };
+    const pull = (r, dir) => { const w = r.map(u => wants(u, dir)); spread(r, r.map((u, i) => w[i].length ? mean(w[i]) : u.x), w.map(d => d.length || .02)); };
+    const settle = n => { for (let i = 0; i < n; i++) { rows.forEach(r => pull(r, 'down')); [...rows].reverse().forEach(r => pull(r, 'up')); } rows.forEach(r => pull(r, 'both')); };
+    const cross = () => { let c = 0; const by = {}; for (const f of fams) for (const k of f.ks) (by[gen[f.ps[0]]] ||= []).push([fx(f), mid(k)]);
+      for (const e of Object.values(by)) for (let i = 0; i < e.length; i++) for (let j = 0; j < i; j++) if ((e[i][0] - e[j][0]) * (e[i][1] - e[j][1]) < -1) c++; return c; };
+    const save = () => ({ c: cross(), rows: rows.map(r => [...r]), m: units.map(u => [...u.m]), x: units.map(u => u.x) });
+    settle(3); let best = save();
+    const sweeps = ids.length > 400 ? 6 : 14;
+    for (let i = 0; i < sweeps && best.c; i++) {
+      for (const r of i % 2 ? [...rows].reverse() : rows) {
+        for (const u of r) if (u.m.length > 1) { const t = u.m.map(p => { const f = (adj[p] || []).find(f => f.ks.includes(p)); return f ? fx(f) : null; }), a = t[0], b = t[t.length - 1]; if (a != null && b != null && a > b + 1) u.m.reverse(); else if (u.m.length === 2 && (a == null) !== (b == null)) { const v = a ?? b, i = r.indexOf(u); if (a != null ? v > u.x + u.w && i < r.length - 1 : v < u.x && i) u.m.reverse(); } }
+        const key = new Map(r.map(u => { const d = wants(u, i % 2 ? 'up' : 'down'); return [u, (d.length ? mean(d) : u.x) + u.w / 2]; }));
+        r.sort((a, b) => key.get(a) - key.get(b)); pull(r, i % 2 ? 'up' : 'down');
+      }
+      settle(2); const s = save(); if (s.c < best.c) best = s;
+    }
+    best.rows.forEach((r, i) => rows[i] = r); units.forEach((u, i) => { u.m = best.m[i]; u.x = best.x[i]; });
+    settle(12);
+
+    const x0 = Math.min(...units.map(u => u.x)); units.forEach(u => u.x -= x0);
+    const pos = {}; for (const p of ids) pos[p] = { x: left(p), y: gen[p] * (H + V) };
+    const lines = [], gaps = {};
+    for (const f of fams) if (f.ks.length) { const x = fx(f), ks = f.ks.map(mid); (gaps[gen[f.ps[0]]] ||= []).push({ f, x, a: Math.min(x, ...ks) - 8, b: Math.max(x, ...ks) + 8 }); }
+    for (const g of Object.values(gaps)) {
+      const ends = []; g.sort((a, b) => a.a - b.a || a.b - b.b);
+      for (const s of g) { s.l = ends.findIndex(e => e < s.a); if (s.l < 0) s.l = ends.length; ends[s.l] = s.b; }
+      const step = Math.min(12, 50 / ends.length); for (const s of g) s.f.bus = 34 + s.l * step;
+    }
+    for (const f of fams) {
+      const y = gen[f.ps[0]] * (H + V), x = fx(f), L = { f: f.id, status: f.status, d: [], kids: [] };
+      if (f.ps.length > 1) { const [a, b] = [...f.ps].sort((p, q) => left(p) - left(q)), adjnt = left(b) - left(a) < W + CG + 1;
+        L.couple = adjnt ? `M${left(a) + W} ${y + H / 2}H${left(b)}` : `M${mid(a) + 20} ${y + H}v14H${x}V${y + H / 2}H${left(b)}`; L.mark = [x, y + H / 2]; }
+      if (f.ks.length) { const by = y + H + f.bus, ks = f.ks.map(mid), sy = f.ps.length > 1 ? y + H / 2 : y + H;
+        L.d.push(`M${x} ${sy}V${by}`, `M${Math.min(x, ...ks)} ${by}H${Math.max(x, ...ks)}`);
+        f.ks.forEach((k, i) => L.kids.push([`M${ks[i]} ${by}V${gen[k] * (H + V)}`, f.types[i]])); }
+      lines.push(L);
+    }
+    return { pos, lines, w: Math.max(...units.map(u => u.x + u.w)), h: rows.length * (H + V) - V };
+  }
+
+  function run(ids, fams) {
+    const fs = fams.map(f => ({ id: f.id, status: f.status, ps: f.partners.length ? [...f.partners] : ['?' + f.id], ks: f.kids.map(k => k.id), types: f.kids.map(k => k.type) }));
+    const all = [...ids, ...fs.filter(f => f.ps[0][0] === '?').map(f => f.ps[0])], by = {}, seen = new Set(), out = { pos: {}, lines: [], w: 0, h: 0 };
+    for (const f of fs) for (const m of [...f.ps, ...f.ks]) (by[m] ||= []).push(f);
+    const comps = [];
+    for (const id of all) if (!seen.has(id)) { const c = [id], cf = new Set(); seen.add(id); for (const x of c) for (const f of by[x] || []) { cf.add(f); for (const m of [...f.ps, ...f.ks]) if (!seen.has(m)) { seen.add(m); c.push(m); } } comps.push(component(c, [...cf])); }
+    let x = 0; for (const c of comps) { out.lines.push({ dx: x, ls: c.lines }); for (const p in c.pos) out.pos[p] = { x: c.pos[p].x + x, y: c.pos[p].y }; out.w = x + c.w; out.h = Math.max(out.h, c.h); x += c.w + 80; }
+    return out;
+  }
+  return { run, W, H };
+})();
+if (typeof module !== 'undefined') module.exports = Layout;
+</script>
+<script>
+/* Shared mode: keeps one family tree in the owner's Firebase Realtime Database, over its plain web API.
+   Every person, couple, family and link is its own record, so two relatives editing different people never clash.
+   The secret key in the invite link is the only way in; the database rules refuse everything else. */
+const Share = (() => {
+  let cfg = null, es = null, R = {}, P = {}, sent = null, seen = new Set(), acked = new Set(), ready = false, live = false, denied = false, last = 0, retry = 0, hooks = {};
+  const at = p => `${cfg.url}/${cfg.key}/${p}.json`, now = () => hooks.status?.();
+  const enc = c => btoa(JSON.stringify([c.url, c.key])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  function address(t) {
+    try { const u = new URL(String(t).trim()), h = u.hostname; if ((u.protocol === 'https:' && /\.(firebaseio\.com|firebasedatabase\.app)$/.test(h)) || /(^|\.)localhost$/.test(h)) return u.origin; } catch {}
+    return null;
+  }
+  function decode(t) { try { const [u, key] = JSON.parse(atob(t.replace(/-/g, '+').replace(/_/g, '/'))), url = address(u); return url && /^[a-z0-9]{20,64}$/.test(key) ? { url, key } : null; } catch { return null; } }
+  const newKey = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const rules = key => `{\n  "rules": {\n    "${key}": {\n      ".read": true,\n      ".write": true\n    }\n  }\n}`;
+
+  function put(path, v) {
+    const [t, id] = path.split('/').filter(Boolean);
+    if (!t) { R = {}; for (const a in v || {}) for (const b in v[a]) R[a + '/' + b] = v[a][b]; Object.keys(P).forEach(k => seen.add(k)); }
+    else if (!id) { for (const k in R) if (k.startsWith(t + '/')) delete R[k]; for (const b in v || {}) R[t + '/' + b] = v[b]; Object.keys(P).filter(k => k.startsWith(t + '/')).forEach(k => seen.add(k)); }
+    else { const k = t + '/' + id; if (v == null) delete R[k]; else R[k] = v; seen.add(k); }
+  }
+  /* My own change stays on top until the server has accepted it and sent it back. */
+  function settle() { for (const k of [...acked]) if (seen.has(k)) { acked.delete(k); delete P[k]; } }
+  function emit() { settle(); const o = { ...R, ...P }; for (const k in o) if (o[k] == null) delete o[k]; hooks.state?.(o); now(); }
+
+  function connect() {
+    es?.close(); if (!cfg) return; const me = es = new EventSource(at('tree')); last = Date.now();
+    const on = f => e => { if (me !== es) return; last = Date.now(); live = ready = true; denied = false; f(e.data === 'null' ? null : JSON.parse(e.data)); };
+    me.addEventListener('put', on(m => { put(m.path, m.data); emit(); flush(); }));
+    me.addEventListener('patch', on(m => { for (const k in m.data) put(m.path + '/' + k, m.data[k]); emit(); }));
+    me.addEventListener('keep-alive', () => { last = Date.now(); });
+    me.addEventListener('cancel', () => { denied = true; live = false; me.close(); now(); });
+    me.onerror = () => { if (me !== es) return; live = false; now(); if (me.readyState === 2) fetch(at('tree') + '?shallow=true').then(r => { denied = r.status === 401 || r.status === 403; now(); if (!denied) setTimeout(() => me === es && connect(), 4000); }, () => setTimeout(() => me === es && connect(), 4000)); };
+  }
+  setInterval(() => { if (cfg && !denied && Date.now() - last > 80000) connect(); }, 15000);
+  addEventListener('online', () => { if (cfg) { connect(); flush(); } });
+  document.addEventListener('visibilitychange', () => { if (cfg && !document.hidden && !denied && Date.now() - last > 45000) connect(); });
+
+  async function flush() {
+    const keys = Object.keys(P).filter(k => !acked.has(k)); if (!cfg || sent || !keys.length) return; clearTimeout(retry);
+    const c = cfg; sent = Object.fromEntries(keys.map(k => [k, P[k]])); keys.forEach(k => seen.delete(k)); now();
+    let r = null; try { r = await fetch(at('tree') + '?print=silent', { method: 'PATCH', body: JSON.stringify(sent) }); } catch {}
+    if (c !== cfg) return; const b = sent; sent = null;
+    if (r?.ok) {
+      const mine = keys.filter(k => P[k] === b[k]); mine.forEach(k => acked.add(k)); settle();
+      setTimeout(() => { if (c !== cfg || !live) return; let n = 0; for (const k of mine) if (acked.delete(k)) { if (P[k] == null) delete R[k]; else R[k] = P[k]; delete P[k]; n++; } if (n) emit(); }, 5000);
+      now(); flush();
+    } else { if (r && (r.status === 401 || r.status === 403)) denied = true; else retry = setTimeout(flush, 3000); live = live && !!r; now(); }
+  }
+  function push(patch) { for (const k in patch) { P[k] = patch[k]; acked.delete(k); } flush(); }
+  async function ask(c, path, opt) { const r = await fetch(`${c.url}/${c.key}/${path}`, opt); if (!r.ok) throw Object.assign(new Error(r.status), { status: r.status }); return r.json(); }
+
+  return {
+    enc, decode, address, newKey, rules, push,
+    open(c, h) { this.close(); cfg = c; hooks = h; connect(); },
+    close() { es?.close(); es = cfg = sent = null; R = {}; P = {}; seen.clear(); acked.clear(); ready = live = denied = false; hooks = {}; clearTimeout(retry); },
+    get ready() { return ready; }, get unsaved() { return Object.keys(P).some(k => !acked.has(k)); },
+    get status() { return denied ? 'denied' : !ready ? 'opening' : !live ? 'offline' : this.unsaved ? 'saving' : 'live'; },
+    /* true when the database already holds a tree; throws status 401 when the rules aren't in place */
+    async check(c) { return !!(await ask(c, 'tree.json?shallow=true')); },
+    async upload(c, patch) { await ask(c, 'tree.json?print=silent', { method: 'PATCH', body: JSON.stringify(patch) }).catch(e => { if (!(e instanceof SyntaxError)) throw e; }); },
+    /* One copy of the whole tree a day, taken before that day's first change; 30 are kept. */
+    async keepDay(day, text) { const c = cfg, have = Object.keys(await ask(c, 'days.json?shallow=true') || {}).sort(); if (have.includes(day)) return;
+      const p = { [day]: text }; have.slice(0, Math.max(0, have.length - 29)).forEach(d => p[d] = null); await fetch(`${c.url}/${c.key}/days.json?print=silent`, { method: 'PATCH', body: JSON.stringify(p) }); },
+    async days() { return Object.keys(await ask(cfg, 'days.json?shallow=true') || {}).sort().reverse(); },
+    async day(d) { return JSON.parse(await ask(cfg, `days/${d}.json`)); },
+  };
+})();
+</script>
+<script>
+/* The page: drawing, panels, dialogs, saving. Family rules live in model.js, placement in layout.js. */
+{
+const $ = id => document.getElementById(id), KEY = 'family-tree-maker', M = Model, { W, H } = Layout;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const COLORS = ['#1f6f8b', '#a8452c', '#6a4fa3', '#8a6100', '#a03468', '#2f6b36', '#3f5aa8', '#6b5344'];
+const col = s => COLORS[(S.silos[s]?.color ?? 0) % 8];
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } } };
+
+let S = M.blank(), sel = null, pick = null, demo = false, own = null, kin = {}, geo = {}, view = { x: 40, y: 40, k: 1 }, saveOK = true, broken = false;
+let past = [], next = [], pinned = null, toastT;
+try { const t = store.get(KEY); if (t) S = M.sanitize(JSON.parse(t)); } catch (e) { broken = true; store.set(KEY + '-damaged', store.get(KEY)); }
+
+/* ---- changing and saving ----
+   Changes are kept record by record, as { "people/id": [before, after] }, so undo only touches what you
+   changed and relatives editing at the same time don't overwrite each other. */
+const TABLES = ['people', 'fams', 'silos', 'links'];
+let shared = null, meHere = store.get(KEY + '-me'), waiting = false, keptDay = '';
+const records = D => { const o = {}; for (const t of TABLES) for (const id in D[t]) o[t + '/' + id] = JSON.stringify(D[t][id]); if (D.me) o.me = D.me; return o; };
+function fromRecords(o) { const X = { people: {}, fams: {}, silos: {}, links: {}, me: o.me || null }; for (const k in o) { const [t, id] = k.split('/'); if (id && Object.hasOwn(X, t)) try { X[t][id] = JSON.parse(o[k]); } catch {} } return M.sanitize(X, true); }
+function save(patch) {
+  if (demo) return;
+  if (!shared) { saveOK = store.set(KEY, JSON.stringify(S)); return; }
+  if ('me' in patch) { meHere = S.me; store.set(KEY + '-me', S.me || ''); }
+  const out = {}; for (const k in patch) if (k !== 'me') out[k] = patch[k][1] ?? null;
+  if (Object.keys(out).length) Share.push(out);
+}
+const canEdit = () => demo || !shared || Share.ready || (toast('Still opening the shared tree. Try again in a moment.'), false);
+function commit(fn, say) {
+  if (!canEdit()) return null;
+  const D = M.clone(S); let out, N;
+  try { out = fn(D); N = M.sanitize(D, true); } catch (e) { if (!e.rule) console.error(e); toast(e.rule ? e.message : 'That couldn’t be done, so nothing was changed.'); return null; }
+  const a = records(S), b = records(N), patch = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[k] !== b[k]) patch[k] = [a[k], b[k]];
+  if (Object.keys(patch).length) {
+    if (shared && !demo && keptDay !== today() && Object.keys(S.people).length) { const d = keptDay = today(); Share.keepDay(d, JSON.stringify({ ...S, me: null })).catch(() => { keptDay = ''; }); }
+    past.push(patch); if (past.length > 100) past.shift(); next = []; S = N; save(patch);
+  }
+  refresh(); if (say) toast(typeof say === 'function' ? say(out) : say, true);
+  return out ?? true;
+}
+function step(from, to) {
+  if (!from.length || !canEdit()) return; const p = from.pop(), o = records(S), back = {}; $('toast').hidden = true;
+  if (Object.keys(p).some(k => o[k] !== p[k][1])) { refresh(); toast('Someone has changed this since, so it can’t be undone.'); return; }
+  for (const k in p) { back[k] = [p[k][1], p[k][0]]; if (p[k][0] === undefined) delete o[k]; else o[k] = p[k][0]; }
+  S = fromRecords(o); to.push(back); save(back); refresh();
+}
+const undo = () => step(past, next), redo = () => step(next, past);
+function toast(t, un) { const b = $('toast'); b.hidden = false; b.firstElementChild.textContent = t; b.lastElementChild.hidden = !un; clearTimeout(toastT); toastT = setTimeout(() => b.hidden = true, 7000); }
+$('toast').lastElementChild.onclick = undo;
+addEventListener('storage', e => { if (e.key !== KEY || demo || shared || !e.newValue) return; try { S = M.sanitize(JSON.parse(e.newValue)); past = []; next = []; refresh(); } catch {} });
+
+/* ---- drawing ---- */
+const ctx = document.createElement('canvas').getContext('2d');
+function fit(t, w, font) { ctx.font = font + ' "Familjen Grotesk",system-ui,sans-serif'; if (ctx.measureText(t).width <= w) return t; while (t && ctx.measureText(t + '…').width > w) t = t.slice(0, -1); return t.trimEnd() + '…'; }
+const year = s => (/\b\d{4}\b/.exec(s) || [s])[0];
+const span = p => p.birth && p.death ? `${year(p.birth)} – ${p.death === 'Yes' ? 'died' : year(p.death)}` : p.birth ? 'Born ' + year(p.birth) : p.death ? p.death === 'Yes' ? 'Died' : 'Died ' + year(p.death) : '';
+const initials = n => n.trim().split(/\s+/).filter(Boolean).map(w => [...w][0]).filter((_, i, a) => !i || i === a.length - 1).join('').toUpperCase() || '?';
+const roots = () => Object.values(S.silos).filter(s => M.root(S, s.id) === s.id).sort((a, b) => a.at - b.at);
+const PAD = 30, HEAD = 58;
+
+function refresh() {
+  if (sel && !S.people[sel]) sel = null; if (pick && !S.people[pick]) pick = null;
+  const old = sel && geo[M.siloOf(S, sel)], was = old?.pos[sel] && { x: old.x + old.pos[sel].x, y: old.y + old.pos[sel].y };
+  kin = M.kinship(S); place(); 
+  if (was) { const p = at(sel); if (p) { view.x -= (p.x - was.x) * view.k; view.y -= (p.y - was.y) * view.k; } }
+  draw(); side(); inspect();
+  $('undo').disabled = !past.length; $('redo').disabled = !next.length; $('empty').hidden = !!roots().length || !!shared && !demo && !Share.ready; $('zoom').hidden = !roots().length;
+}
+function place() {
+  geo = {}; const people = {}, fams = {};
+  for (const p in S.people) (people[M.siloOf(S, p)] ||= []).push(p);
+  for (const f of Object.values(S.fams)) (fams[M.siloOf(S, f.partners[0] || f.kids[0].id)] ||= []).push(f);
+  const done = [], rs = roots(); rs.sort((a, b) => (b.id === pinned) - (a.id === pinned) || (b.x != null) - (a.x != null));
+  for (const s of rs) {
+    const l = people[s.id] ? Layout.run(people[s.id].sort((a, b) => S.people[a].at - S.people[b].at || (a < b ? -1 : 1)), fams[s.id] || []) : { pos: {}, lines: [], w: 0, h: 40 };
+    const g = geo[s.id] = { ...l, bw: Math.max(l.w + PAD * 2, 300), bh: l.h + HEAD + PAD + 14, x: s.x, y: s.y };
+    if (g.x == null) { const r = Math.max(0, ...done.map(o => o.x + o.bw)), b = Math.max(0, ...done.map(o => o.y + o.bh)); if (r <= b * 1.7) { g.x = done.length ? r + 70 : 0; g.y = 0; } else { g.x = 0; g.y = b + 70; } }
+    for (let i = 0; i < 60; i++) { const o = done.find(o => g.x < o.x + o.bw + 40 && o.x < g.x + g.bw + 40 && g.y < o.y + o.bh + 40 && o.y < g.y + g.bh + 40); if (!o) break;
+      const dx = o.x + o.bw + 40 - g.x, dy = o.y + o.bh + 40 - g.y; if (dx <= dy) g.x += dx; else g.y += dy; }
+    done.push(g);
+  }
+}
+const at = p => { const g = geo[M.siloOf(S, p)], q = g?.pos[p]; return q && { x: g.x + PAD + q.x, y: g.y + HEAD + q.y }; };
+
+function draw() {
+  const people = [];
+  $('plots').innerHTML = roots().map(s => {
+    const g = geo[s.id], n = Object.keys(g.pos).filter(p => p[0] !== '?').length, name = fit(s.name, g.bw - 160, '700 20px'), off = pick && M.siloOf(S, pick) === s.id ? ' class="off"' : '';
+    const lines = g.lines.map(c => `<g transform="translate(${c.dx} 0)">` + c.ls.map(l => l.d.map(d => `<path class="ln" d="${d}"/>`).join('') + l.kids.map(([d, t]) => `<path class="ln${t === 'birth' ? '' : ' dash'}" d="${d}"/>`).join('') + (l.couple ? `<path class="ln${l.status === 'partners' ? ' dash' : ''}" d="${l.couple}"/>` : '') + (l.mark && l.status === 'divorced' ? `<path class="ln" d="M${l.mark[0] - 7} ${l.mark[1] + 8}l6-16M${l.mark[0] + 1} ${l.mark[1] + 8}l6-16"/>` : '')).join('') + '</g>').join('');
+    const cards = Object.entries(g.pos).map(([id, q]) => id[0] === '?' ? `<g class="ghost" data-ghost="${id.slice(1)}" tabindex="0" role="button" transform="translate(${q.x} ${q.y})"><rect width="${W}" height="${H}" rx="12" pointer-events="all"/><text x="${W / 2}" y="32">Parents not known yet</text><text x="${W / 2}" y="52">Add one</text></g>` : card(id, q)).join('');
+    people.push(`<g data-s="${s.id}"${off} transform="translate(${g.x} ${g.y})"><g transform="translate(${PAD} ${HEAD})">${cards}</g></g>`);
+    return `<g data-s="${s.id}"${off} transform="translate(${g.x} ${g.y})"><rect class="plot" width="${g.bw}" height="${g.bh}" rx="20"/><g data-h="${s.id}" tabindex="0" role="button" aria-label="${esc(s.name)}, rename or remove"><rect width="${g.bw}" height="${HEAD - 8}" rx="20" fill="transparent"/><circle cx="${PAD + 7}" cy="28" r="7" fill="${col(s.id)}"/><text class="sname" x="${PAD + 24}" y="35">${esc(name)}</text><text class="scount" x="${g.bw - PAD}" y="34" text-anchor="end">${n} ${n === 1 ? 'person' : 'people'}</text></g><g transform="translate(${PAD} ${HEAD})">${lines}</g></g>`;
+  }).join('');
+  $('cards').innerHTML = people.join('');
+  drawLinks(); drawAdds(); move();
+  $('svg').classList.toggle('pick', !!pick); const stuck = shared && !demo && !Share.ready, no = stuck && Share.status === 'denied'; $('bar').hidden = !pick && !demo && !stuck; $('barb').hidden = stuck && !no;
+  $('bart').textContent = pick ? `Now choose who ${M.nm(S, pick)} is related to` : demo ? 'Made-up example. Changes here aren’t saved.' : no ? 'This family link no longer works. Ask for a new one.' : 'Opening the shared family tree…'; $('barb').textContent = pick ? 'Cancel' : demo ? own && Object.keys(own.S.silos).length ? 'Back to my tree' : 'Start my own tree' : 'Continue without it';
+}
+function card(id, q) {
+  const p = S.people[id], y = span(p), r = (kin[id] || '').replace(/^Your (.)/, (_, c) => c.toUpperCase()), nm = p.name || 'Unnamed', L = [y, r].filter(Boolean), y0 = L.length === 2 ? 25 : L.length ? 33 : 42;
+  return `<g data-p="${id}" class="${id === sel ? 'sel ' : ''}${id === S.me ? 'me' : ''}" tabindex="0" role="button" aria-label="${esc([nm, y, r].filter(Boolean).join(', '))}" transform="translate(${q.x} ${q.y})"><title>${esc(nm)}</title><rect class="box" width="${W}" height="${H}" rx="12"/><circle cx="29" cy="${H / 2}" r="18" fill="${col(p.silo)}"/><text class="ini" x="29" y="${H / 2 + 5}">${esc(initials(nm))}</text><text class="nm" x="56" y="${y0}">${esc(fit(nm, W - 66, '600 16px'))}</text>${L.map((t, i) => `<text class="yr" x="56" y="${y0 + 18 * (i + 1)}">${esc(fit(t, W - 64, '400 13px'))}</text>`).join('')}</g>`;
+}
+const KSHORT = { same: 'Same person?', parent: 'Parent?', child: 'Child?', partner: 'Couple?', sibling: 'Siblings?', unsure: 'Related?' };
+const maybes = () => Object.values(S.links).filter(l => l.status === 'maybe').sort((a, b) => a.at - b.at);
+function drawLinks() {
+  const tags = [];
+  $('links').innerHTML = maybes().map(l => {
+    const a = at(l.a), b = at(l.b); if (!a || !b) return ''; const dx = b.x - a.x, dy = b.y - a.y; let d, mx, my;
+    if (Math.abs(dx) > W + 10) { const s = Math.sign(dx), x1 = a.x + (s > 0 ? W : 0), x2 = b.x + (s > 0 ? 0 : W), y1 = a.y + H / 2, y2 = b.y + H / 2, c = Math.max(60, Math.abs(x2 - x1) / 2) * s; d = `M${x1} ${y1}C${x1 + c} ${y1} ${x2 - c} ${y2} ${x2} ${y2}`; mx = (x1 + x2) / 2; my = (y1 + y2) / 2; }
+    else { const s = Math.sign(dy) || 1, x1 = a.x + W / 2, x2 = b.x + W / 2, y1 = a.y + (s > 0 ? H : 0), y2 = b.y + (s > 0 ? 0 : H), c = Math.max(60, Math.abs(y2 - y1) / 2) * s; d = `M${x1} ${y1}C${x1} ${y1 + c} ${x2} ${y2 - c} ${x2} ${y2}`; mx = (x1 + x2) / 2; my = (y1 + y2) / 2; }
+    const t = KSHORT[l.kind], w = t.length * 8 + 26;
+    tags.push(`<g class="lk" data-lk="${l.id}" tabindex="0" role="button" aria-label="Possible connection between ${esc(M.nm(S, l.a))} and ${esc(M.nm(S, l.b))}" transform="translate(${mx} ${my})"><rect x="${-w / 2}" y="-17" width="${w}" height="34" rx="17"/><text y="5">${t}</text></g>`);
+    return `<path class="mk" d="${d}"/>`;
+  }).join('');
+  $('tags').innerHTML = tags.join('');
+}
+function drawAdds() {
+  const p = sel && !pick && at(sel);
+  $('adds').innerHTML = !p ? '' : [['parent', 'Parent', -4, -38], ['sibling', 'Sibling', W / 2 + 2, -38], ['child', 'Child', -4, H + 8], ['partner', 'Spouse', W / 2 + 2, H + 8]].map(([k, t, x, y]) => `<g class="add" data-add="${k}" tabindex="0" role="button" aria-label="Add ${t.toLowerCase()}" transform="translate(${p.x + x} ${p.y + y})"><rect width="${W / 2 + 2}" height="30" rx="15"/><text x="${W / 4 + 1}" y="20">+ ${t}</text></g>`).join('');
+}
+function move() { $('world').setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`); const p = $('dots'); p.setAttribute('patternTransform', `translate(${view.x} ${view.y}) scale(${Math.max(view.k, .5)})`); }
+
+/* ---- moving around ---- */
+const clampK = k => Math.min(2, Math.max(.08, k));
+function zoomAt(f, x, y) { const k = clampK(view.k * f); view.x = x - (x - view.x) * k / view.k; view.y = y - (y - view.y) * k / view.k; view.k = k; move(); }
+function frame(bs, max = 1) { if (!bs.length) return; const r = $('svg').getBoundingClientRect(), x0 = Math.min(...bs.map(b => b.x)), y0 = Math.min(...bs.map(b => b.y)), x1 = Math.max(...bs.map(b => b.x + b.bw)), y1 = Math.max(...bs.map(b => b.y + b.bh));
+  const hh = r.height - 80; view.k = clampK(Math.min(max, (r.width - 40) / (x1 - x0), (hh - 20) / (y1 - y0))); view.x = (r.width - (x1 - x0) * view.k) / 2 - x0 * view.k; view.y = (hh - (y1 - y0) * view.k) / 2 + 10 - y0 * view.k; move(); }
+const showAll = () => frame(Object.values(geo));
+function room() { const r = $('svg').getBoundingClientRect(), i = $('insp'), low = !i.hidden && getComputedStyle(i).position === 'fixed' ? i.getBoundingClientRect().top - r.top : r.height; return { w: r.width, h: low }; }
+function centre(p) { const q = at(p), r = room(); if (!q) return; view.k = Math.max(view.k, .8); view.x = r.w / 2 - (q.x + W / 2) * view.k; view.y = r.h / 2 - (q.y + H / 2) * view.k; move(); }
+function nudge(p) { const q = at(p), r = room(); if (!q) return; const x = q.x * view.k + view.x, y = q.y * view.k + view.y, w = W * view.k, h = H * view.k;
+  if (x < 16) view.x += 16 - x; else if (x + w > r.w - 16) view.x -= x + w - r.w + 16; if (y < 56) view.y += 56 - y; else if (y + h > r.h - 60) view.y -= y + h - r.h + 60; move(); }
+function select(p, go) { sel = p; draw(); inspect(true); $('hits').hidden = true; if (p) { $('side').classList.remove('open'); go ? centre(p) : nudge(p); } }
+
+const svg = $('svg'), ptr = new Map(); let act = null;
+svg.addEventListener('wheel', e => { e.preventDefault(); const r = svg.getBoundingClientRect(), mouse = e.deltaMode || (Math.abs(e.deltaY) >= 80 && !e.deltaX); if (e.ctrlKey || e.metaKey || mouse && !e.shiftKey) zoomAt(Math.exp(-Math.max(-150, Math.min(150, e.deltaY * (e.deltaMode ? 30 : 1))) * (mouse ? .0018 : .01)), e.clientX - r.left, e.clientY - r.top); else { view.x -= e.deltaX; view.y -= e.deltaY; move(); } }, { passive: false });
+svg.addEventListener('pointerdown', e => {
+  if (e.button) return; $('menu').hidden = true; $('hits').hidden = true; $('side').classList.remove('open'); svg.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  const h = e.target.closest('[data-h]'); act = { t: e.target, x: e.clientX, y: e.clientY, moved: ptr.size > 1, silo: h && ptr.size === 1 ? h.dataset.h : null };
+});
+svg.addEventListener('pointermove', e => {
+  const o = ptr.get(e.pointerId); if (!o || !act) return; const dx = e.clientX - o[0], dy = e.clientY - o[1];
+  if (!act.moved && Math.hypot(e.clientX - act.x, e.clientY - act.y) < 6) return;
+  if (!act.moved) { act.moved = true; svg.classList.add('drag'); }
+  if (ptr.size === 2) { const other = [...ptr].find(([i]) => i !== e.pointerId)[1], r = svg.getBoundingClientRect(), d0 = Math.hypot(o[0] - other[0], o[1] - other[1]), d1 = Math.hypot(e.clientX - other[0], e.clientY - other[1]); view.x += dx / 2; view.y += dy / 2; zoomAt(d1 / (d0 || 1), (e.clientX + other[0]) / 2 - r.left, (e.clientY + other[1]) / 2 - r.top); }
+  else if (act.silo) { const g = geo[act.silo]; g.x += dx / view.k; g.y += dy / view.k; svg.querySelectorAll(`[data-s="${act.silo}"]`).forEach(e => e.setAttribute('transform', `translate(${g.x} ${g.y})`)); drawLinks(); drawAdds(); }
+  else { view.x += dx; view.y += dy; move(); }
+  ptr.set(e.pointerId, [e.clientX, e.clientY]);
+});
+function up(e) {
+  if (!ptr.delete(e.pointerId) || !act) return; svg.classList.remove('drag'); const a = act; if (ptr.size) return; act = null; if (waiting) { waiting = false; if (!(a.moved && a.silo)) refresh(); }
+  if (a.moved) { if (a.silo) { pinned = a.silo; commit(D => { for (const s in geo) if (D.silos[s]) { D.silos[s].x = Math.round(geo[s].x); D.silos[s].y = Math.round(geo[s].y); } }); } return; }
+  if (e.type === 'pointerup') press(a.t);
+}
+svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+svg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(e.target); } });
+function press(t) {
+  const g = t.closest?.('[data-p],[data-h],[data-lk],[data-add],[data-ghost]'), d = g?.dataset;
+  if (!g) { if (!pick) select(null); return; }
+  if (d.p) { if (pick) { if (d.p === pick) return; const a = d.p, b = pick; pick = null; draw(); openLink({ a, b }); } else select(d.p); }
+  else if (pick) return;
+  else if (d.add) openAdd(d.add, sel); else if (d.lk) openLink(S.links[d.lk]); else if (d.h) openSilo(d.h);
+  else if (d.ghost) { const k = S.fams[d.ghost]?.kids[0]?.id; if (k) openAdd('parent', k); }
+}
+
+/* ---- left panel ---- */
+const SAY = { live: 'Shared with your family. Everyone with the link sees and edits this tree.', saving: 'Saving your change…', offline: 'You’re offline. Keep this page open and your changes will be sent when you’re back.', opening: 'Opening the shared family tree…', denied: 'This family link no longer works.' };
+function status() {
+  const bk = +store.get(KEY + '-backup');
+  $('saved').textContent = demo ? 'You’re looking at the example. Your own tree is untouched.' : shared ? SAY[Share.status] : broken ? 'Your saved tree couldn’t be read. Open your latest backup file to restore it.' : !saveOK ? 'This browser isn’t letting the page save. Save a backup file before you close it.' : `Saved in this browser, on this device only. ${bk ? 'Last backup: ' + new Date(bk).toLocaleDateString() + '.' : 'No backup file saved yet.'}`;
+  $('dataw').textContent = shared && !demo ? 'Shared tree' : 'Your data';
+  $('shareb').textContent = shared ? 'Copy the family link' : 'Share with my family'; $('shareb').hidden = demo;
+  for (const b of $('menu').querySelectorAll('[data-shared]')) b.hidden = !shared || demo;
+}
+const KSAY = { same: 'may be the same person as', parent: 'may be a parent of', child: 'may be a child of', partner: 'may be the spouse of', sibling: 'may be a sibling of', unsure: 'is related somehow to' };
+function side() {
+  const count = {}; for (const p in S.people) { const s = M.siloOf(S, p); count[s] = (count[s] || 0) + 1; }
+  $('silos').innerHTML = roots().map(s => `<li><button class="silo" data-go="${s.id}"><span class="dot" style="background:${col(s.id)}"></span><b>${esc(s.name)}</b><span>${count[s.id] || 0}</span></button></li>`).join('') || '<li class="note">None yet</li>';
+  $('maybes').innerHTML = maybes().map(l => `<button class="maybe" data-l="${l.id}">${esc(M.nm(S, l.b))} ${KSAY[l.kind]} ${esc(M.nm(S, l.a))}${l.note ? `<small>${esc(l.note)}</small>` : ''}</button>`).join('') || '<p class="note">Think two families are related? Link them here as a “maybe” until you’re sure.</p>';
+  const js = Object.values(S.links).filter(l => l.status === 'joined' && l.sb && S.silos[l.sb]?.into);
+  $('joinedw').hidden = !js.length;
+  $('joined').innerHTML = js.map(l => `<div class="silo"><span class="dot" style="background:${col(l.sb)}"></span><b>${esc(S.silos[l.sb].name)}</b><button data-sep="${l.id}">Separate</button></div>`).join('');
+  status();
+  $('linkb').disabled = Object.keys(S.people).length < 2;
+}
+$('side').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.go) { $('side').classList.remove('open'); frame([geo[d.go]]); }
+  if (d.l) openLink(S.links[d.l]);
+  if (d.sep) { const n = S.silos[S.links[d.sep].sb].name; commit(D => M.separate(D, d.sep), r => r.still ? `Link removed, but ${n} is still connected another way.` : `${n} is a separate family again.`); }
+};
+$('linkb').onclick = () => { const r = roots().map(s => M.inSilo(S, s.id)[0]).filter(Boolean); openLink({ a: r[0], b: r[1] || M.inSilo(S, roots()[0].id)[1] }); };
+$('famb').onclick = () => $('famb').setAttribute('aria-expanded', $('side').classList.toggle('open'));
+
+/* ---- right panel ---- */
+const F = ['name', 'maiden', 'birth', 'death', 'sex', 'place', 'notes'];
+const TYPES = [['birth', 'By birth'], ['adopted', 'Adopted'], ['step', 'Step'], ['foster', 'Foster']], STAT = [['married', 'Married'], ['partners', 'Partners'], ['divorced', 'Divorced']];
+const opts = (list, v) => list.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
+function inspect(fresh) {
+  const p = S.people[sel], box = $('insp'), opened = box.hidden && p; box.hidden = !p; if (!p) return;
+  if (fresh || opened) box.scrollTop = 0;
+  $('iname').textContent = p.name || 'Unnamed'; const from = p.silo !== M.siloOf(S, sel) ? `From ${S.silos[p.silo].name}` : '';
+  $('ikin').textContent = [kin[sel], from].filter(Boolean).join('. ') || (S.me ? 'Not connected to ' + M.nm(S, S.me) + ' yet' : ''); $('ikin').hidden = !$('ikin').textContent;
+  for (const k of F) { const e = $('f-' + k); if (fresh || opened || e !== document.activeElement) if (e.value !== p[k]) e.value = p[k]; }
+  const who = q => `<button class="who" data-who="${q}">${esc(M.nm(S, q))}</button>`; let h = '';
+  const pf = M.parentFams(S, sel), sibs = new Set();
+  for (const f of pf) { f.kids.forEach(k => k.id !== sel && sibs.add(k.id)); const t = f.kids.find(k => k.id === sel).type;
+    h += `<h3>Parents</h3><ul>${f.partners.map(q => `<li>${who(q)}</li>`).join('') || '<li class="note">Not known yet</li>'}<li><select aria-label="Kind of parents" data-type="${f.id}" data-kid="${sel}" id="t-${f.id}">${opts(TYPES, t)}</select><button data-cutkid="${sel}" data-f="${f.id}">Remove link</button></li></ul>`; }
+  if (sibs.size) h += `<h3>Siblings</h3><ul>${[...sibs].map(q => `<li>${who(q)}</li>`).join('')}</ul>`;
+  for (const f of M.partnerFams(S, sel)) { const o = f.partners.find(q => q !== sel);
+    h += `<h3>${o ? 'Spouse' : 'Children, other parent not known'}</h3><ul>`;
+    if (o) h += `<li>${who(o)}</li><li><select aria-label="Status" data-stat="${f.id}" id="s-${f.id}">${opts(STAT, f.status)}</select><input style="width:84px" aria-label="Year married" placeholder="Year" data-year="${f.id}" id="y-${f.id}" value="${esc(f.year)}"><button data-cutp="${f.id}">Remove link</button></li>`;
+    if (o && f.kids.length) h += '<li class="note">Children together</li>';
+    h += f.kids.map(k => `<li>${who(k.id)}<button class="x" data-cutkid="${k.id}" data-f="${f.id}" aria-label="Remove link to ${esc(M.nm(S, k.id))}" title="Remove this link, keep the person">×</button></li>`).join('') + '</ul>'; }
+  if ($('rels').innerHTML !== h && !$('rels').contains(document.activeElement) || fresh) $('rels').innerHTML = h; else if ($('rels').innerHTML !== h) { const id = document.activeElement.id; $('rels').innerHTML = h; if (id) $(id)?.focus(); }
+  $('ime').textContent = S.me === sel ? 'Stop showing relationships to this person' : 'Show how everyone is related to this person';
+  const mine = M.component(S, sel).size; $('isplit').hidden = mine === M.inSilo(S, M.siloOf(S, sel)).length;
+}
+for (const k of F) $('f-' + k).addEventListener('change', e => { const v = k === 'notes' ? e.target.value : e.target.value.trim(), id = sel; if (S.people[id]) commit(D => { D.people[id][k] = v; }); });
+$('rels').addEventListener('change', e => { const d = e.target.dataset, v = e.target.value;
+  if (d.type) commit(D => { D.fams[d.type].kids.find(k => k.id === d.kid).type = v; });
+  if (d.stat) commit(D => { D.fams[d.stat].status = v; }); if (d.year) commit(D => { D.fams[d.year].year = v.trim(); }); });
+$('insp').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.add) openAdd(d.add, sel); if (d.who) select(d.who);
+  if (d.cutkid) commit(D => { const f = D.fams[d.f]; f.kids = f.kids.filter(k => k.id !== d.cutkid); M.clean(D); }, `Link removed. ${M.nm(S, d.cutkid)} is still on the canvas.`);
+  if (d.cutp) { const me = sel; commit(D => { D.fams[d.cutp].partners = [me]; M.clean(D); }, `Link removed. Any children stay with ${M.nm(S, me)}.`); } };
+$('iclose').onclick = () => select(null);
+$('ilink').onclick = () => { pick = sel; sel = null; draw(); inspect(); showAll(); };
+$('barb').onclick = () => { if (pick) { sel = pick; pick = null; draw(); inspect(); nudge(sel); } else if (demo) leaveDemo(); else stopSharing(); };
+$('ime').onclick = () => { const p = sel; commit(D => { D.me = D.me === p ? null : p; }); };
+$('isplit').onclick = () => { const p = sel; commit(D => M.splitBranch(D, p), 'Moved to its own family.'); centre(p); };
+$('idel').onclick = () => { const p = sel, n = M.nm(S, p); sel = null; commit(D => M.removePerson(D, p), `${n} was removed.`); };
+
+/* ---- dialogs ---- */
+const dlg = $('dlg'), form = $('form'); let onOK = null, onInput = null;
+function openDlg(html, ok, input) { form.innerHTML = html; onOK = ok; onInput = input; if (!dlg.open) dlg.showModal(); input?.(); form.querySelector('[autofocus]')?.focus(); }
+form.addEventListener('submit', e => { e.preventDefault(); if (onOK?.(e.submitter?.value) !== false) dlg.close(); });
+form.addEventListener('input', () => onInput?.()); form.addEventListener('click', e => { if (e.target.closest('[data-x]')) dlg.close(); });
+const v = id => ($(id)?.value || '').trim();
+const cancel = '<button type="button" data-x>Cancel</button>';
+let n = 0;
+const personRow = (ph, sex, first) => { const i = ++n; return `<div class="row" data-row><input id="n${i}" placeholder="${ph}" aria-label="${ph}" autocomplete="off"${first ? ' autofocus' : ''}><input id="b${i}" placeholder="Born" aria-label="Year born" autocomplete="off"><select id="g${i}" aria-label="Gender">${opts([['', 'Gender'], ['m', 'Male'], ['f', 'Female']], sex)}</select></div>`; };
+const readRows = el => [...el.querySelectorAll('[data-row]')].map(r => { const [a, b, c] = r.children; return { name: a.value.trim(), birth: b.value.trim(), sex: c.value }; }).filter(r => r.name);
+
+function openFamily() {
+  openDlg(`<h2>New family</h2><p class="note">Add one couple and their children. It stays separate until you link it. Leave anyone you don’t know blank.</p>
+    <label>Name for this family<input id="sn" placeholder="For example, Dad’s cousins in Lahore" autofocus autocomplete="off"></label>
+    <fieldset id="ps"><legend>Parents</legend>${personRow('Father’s name', 'm')}${personRow('Mother’s name', 'f')}</fieldset>
+    <fieldset id="ks"><legend>Children</legend>${personRow('Child’s name', '')}${personRow('Child’s name', '')}</fieldset>
+    <button type="button" id="more">Add another child</button><p class="pre err" id="ferr" hidden></p><div class="acts">${cancel}<button class="go">Add family</button></div>`, () => {
+    const ps = readRows($('ps')), ks = readRows($('ks')), name = v('sn'); if (!ps.length && !ks.length) { $('ferr').hidden = false; $('ferr').textContent = 'Add at least one person’s name.'; return false; }
+    if (demo) leaveDemo();
+    const s = commit(D => { const last = (ps[0] || ks[0]).name.split(/\s+/).pop(), s = M.addSilo(D, name || last + ' family'), P = ps.map(o => M.addPerson(D, s.id, o).id), K = ks.map(o => ({ id: M.addPerson(D, s.id, o).id, type: 'birth' })); if (P.length + K.length > 1) M.addFam(D, P, K); return s; });
+    if (s) { select(null); showAll(); if (!store.get(KEY + '-asked')) { store.set(KEY + '-asked', 1); navigator.storage?.persist?.().catch(() => {}); } }
+  });
+  $('more').onclick = () => { $('ks').insertAdjacentHTML('beforeend', personRow('Child’s name', '')); $('ks').lastElementChild.firstElementChild.focus(); };
+}
+form.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('#ks') && e.target.tagName === 'INPUT') { e.preventDefault(); const r = e.target.closest('[data-row]').nextElementSibling; r ? r.firstElementChild.focus() : $('more').click(); } });
+
+const coupleOpts = (D, p, none) => [['', none], ...M.partnerFams(D, p).filter(f => f.partners.length === 2).map(f => [f.id, 'With ' + M.nm(D, f.partners.find(q => q !== p))])];
+function openAdd(kind, p) {
+  const T = { parent: 'a parent of', partner: 'a spouse for', sibling: 'a sibling of', child: 'a child of' }[kind], me = S.people[p], solo = M.partnerFams(S, p).find(f => f.partners.length === 1), cs = coupleOpts(S, p, 'Not known');
+  const sex = kind === 'partner' ? { m: 'f', f: 'm' }[me.sex] || '' : kind === 'parent' ? { m: 'f', f: 'm' }[S.people[M.parentFams(S, p)[0]?.partners[0]]?.sex] || '' : '';
+  const rest = M.inSilo(S, M.siloOf(S, p)).filter(q => q !== p).sort((a, b) => M.nm(S, a).localeCompare(M.nm(S, b)));
+  openDlg(`<h2>Add ${T} ${esc(M.nm(S, p))}</h2><div id="ar">${personRow('Name', sex, true)}</div>
+    ${rest.length ? `<label>Or choose someone already in this family<select id="ex">${opts([['', 'Someone new'], ...rest.map(q => [q, M.nm(S, q) + (S.people[q].birth ? ', born ' + year(S.people[q].birth) : '')])], '')}</select></label>` : ''}
+    ${kind === 'child' ? `<label>Other parent<select id="ot">${opts(cs, cs.length === 2 ? cs[1][0] : '')}</select></label>` : ''}
+    ${kind === 'partner' ? `<label>Status<select id="st">${opts(STAT, 'married')}</select></label>${solo ? `<label class="check"><input type="checkbox" id="so" checked>Also the parent of ${esc(M.partnerFams(S, p).filter(f => f.partners.length === 1).flatMap(f => f.kids).map(k => M.nm(S, k.id)).join(', '))}</label>` : ''}` : `<label>Connection<select id="ty">${opts(TYPES, 'birth')}</select></label>`}
+    <p class="pre err" id="aerr" hidden></p><div class="acts">${cancel}<button class="go">Add</button></div>`, () => {
+    const row = readRows($('ar'))[0], ex = v('ex'); const err = t => { $('aerr').hidden = false; $('aerr').textContent = t; return false; };
+    if (!row && !ex) return err('Type a name, or choose someone already here.');
+    const go = D => { const q = ex || M.addPerson(D, D.people[p].silo, row).id; M.relate(D, { a: p, b: q, kind, other: kind === 'partner' ? $('so')?.checked ? solo.id : '' : v('ot'), type: v('ty') || 'birth', status: v('st') }); return q; };
+    try { go(M.clone(S)); } catch (e) { return err(e.message); }
+    commit(go); sel = p; draw(); inspect(); nudge(p);
+  }, () => { const on = !!v('ex'); for (const e of $('ar').querySelectorAll('input,select')) e.disabled = on; });
+}
+
+const KINDS = [['unsure', 'is related, but I’m not sure how, to'], ['same', 'is the same person as'], ['parent', 'is a parent of'], ['child', 'is a child of'], ['partner', 'is the spouse of'], ['sibling', 'is a brother or sister of']];
+function openLink(l) {
+  if (!l) return; const old = l.id && S.links[l.id], k0 = l.kind || 'sibling';
+  const people = val => roots().map(s => `<optgroup label="${esc(s.name)}">${M.inSilo(S, s.id).sort((a, b) => M.nm(S, a).localeCompare(M.nm(S, b))).map(p => `<option value="${p}"${p === val ? ' selected' : ''}>${esc(M.nm(S, p))}${S.people[p].birth ? ', born ' + esc(year(S.people[p].birth)) : ''}</option>`).join('')}</optgroup>`).join('');
+  let forP = null;
+  openDlg(`<h2>${old ? 'Possible connection' : 'Link two people'}</h2><label>This person<select id="lb">${people(l.b)}</select></label><label>How<select id="lk">${opts(KINDS, k0)}</select></label><label>This person<select id="la">${people(l.a)}</select></label>
+    <label id="low">Other parent<select id="lo"></select></label><label>Notes, such as who told you<input id="ln" value="${esc(l.note)}" autocomplete="off"></label><p class="pre" id="lp"></p>
+    <div class="acts">${old ? '<button type="button" id="ldel" class="bad" style="margin-right:auto">Not related, remove</button>' : cancel}<button value="maybe">${old ? 'Keep as maybe' : 'Save as maybe'}</button><button value="join" class="go" id="lj">Confirmed, join them</button></div>`, how => {
+    const link = read(); if (!how) return false;
+    if (link.a === link.b) return false;
+    if (how === 'maybe') { commit(D => { D.links[link.id] = { ...link, status: 'maybe', at: old?.at || Date.now(), sa: null, sb: null, bIds: [], was: null, aWas: null }; }); return; }
+    const L = commit(D => M.join(D, link), L => L.sb ? `${S.silos[L.sb].name} is now part of ${S.silos[M.root(S, L.sa)].name}.` : 'Connection added.');
+    if (L) select(L.a, true);
+  }, () => {
+    const link = read(), P = link.kind === 'child' ? link.a : link.kind === 'parent' ? link.b : '';
+    if (forP !== P) { forP = P; const c = P ? coupleOpts(S, P, 'Not known') : []; $('lo').innerHTML = opts(c, l.other && c.some(x => x[0] === l.other) ? l.other : c.length === 2 ? c[1][0] : ''); $('low').hidden = c.length < 2; link.other = v('lo'); }
+    const box = $('lp'); box.classList.remove('err'); $('lj').disabled = true;
+    if (link.kind === 'unsure') { box.textContent = 'Saved as a dashed line between the two families. When someone tells you how they’re related, open it and choose the relationship to join them.'; return; }
+    try { const L = M.join(M.clone(S), link), c = L.bIds.length; $('lj').disabled = false;
+      box.textContent = !L.sb ? 'They’re in the same family already. Joining adds this connection.' : `Save it as a maybe to keep the families apart, or join now. Joining brings ${S.silos[L.sb].name} (${c} ${c === 1 ? 'person' : 'people'}) into ${S.silos[L.sa].name}. You can separate them again later.`;
+    } catch (e) { if (!e.rule) throw e; box.classList.add('err'); box.textContent = e.message; }
+  });
+  function read() { return { id: old?.id || (l.nid ||= M.uid()), a: v('la'), b: v('lb'), kind: v('lk'), other: v('lo'), note: v('ln') }; }
+  if (old) $('ldel').onclick = () => { dlg.close(); commit(D => { delete D.links[old.id]; }, 'Possible connection removed.'); };
+}
+function openSilo(id) {
+  const s = S.silos[id], c = M.inSilo(S, id).length;
+  openDlg(`<h2>Edit family</h2><label>Name<input id="rn" value="${esc(s.name)}" autofocus autocomplete="off"></label>${c ? '' : personRow('Add a person', '')}<div class="acts"><button type="button" class="bad" id="rd" style="margin-right:auto">Remove this family and its ${c} ${c === 1 ? 'person' : 'people'}</button>${cancel}<button class="go">Save</button></div>`, () => { const t = v('rn'), r = readRows(form)[0]; commit(D => { if (t) D.silos[id].name = t; if (r) M.addPerson(D, id, r); }); });
+  $('rd').onclick = () => { dlg.close(); commit(D => M.removeSilo(D, id), `${s.name} was removed.`); };
+}
+
+/* ---- files ---- */
+function download(name, data, type) { const a = document.createElement('a'), u = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type })); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 9000); }
+const today = () => { const d = new Date(), z = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+function backup() { download(`family-tree-${today()}.json`, JSON.stringify(S, null, 1), 'application/json'); if (!demo) store.set(KEY + '-backup', Date.now()); side(); }
+async function picture() {
+  const bs = Object.values(geo); if (!bs.length) return; const x0 = Math.min(...bs.map(b => b.x)) - 30, y0 = Math.min(...bs.map(b => b.y)) - 30, w = Math.max(...bs.map(b => b.x + b.bw)) + 30 - x0, h = Math.max(...bs.map(b => b.y + b.bh)) + 30 - y0;
+  const cs = getComputedStyle(document.documentElement), vars = ['field', 'plot', 'card', 'ink', 'dim', 'line', 'edge', 'go', 'goink', 'hotline'].map(k => `--${k}:${cs.getPropertyValue('--' + k)}`).join(';'), k = Math.min(2, 8000 / w, 8000 / h);
+  const x = new XMLSerializer(), src = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * k}" height="${h * k}" viewBox="${x0} ${y0} ${w} ${h}"><style>svg{${vars}}${$('svgcss').textContent.replace(/[<&]/g, '')}</style><rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="var(--field)"/>${['plots', 'links', 'cards', 'tags'].map(i => x.serializeToString($(i))).join('')}</svg>`;
+  try { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src); await im.decode(); const c = document.createElement('canvas'); c.width = w * k; c.height = h * k; c.getContext('2d').drawImage(im, 0, 0); c.toBlob(b => b ? download(`family-tree-${today()}.png`, b) : toast('The picture couldn’t be made.'), 'image/png'); } catch { toast('The picture couldn’t be made.'); }
+}
+$('file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; const base = f.name.replace(/\.\w+$/, ''); let text = await f.text(), X;
+  try { if (/^\uFEFF?\s*0\s+HEAD/.test(text)) { X = M.blank(); M.fromGedcom(X, text, base); } else X = M.sanitize(JSON.parse(text)); } catch (err) { toast(err.rule ? err.message : 'That file isn’t a family tree backup or a GEDCOM file.'); return; }
+  const c = Object.keys(X.people).length, put = add => { if (demo) leaveDemo(); sel = null; broken = false; commit(D => { if (add) M.addTree(D, X); else { for (const k in D) delete D[k]; Object.assign(D, X); } }, `Opened ${c} ${c === 1 ? 'person' : 'people'} from ${f.name}.`); showAll(); };
+  if (!canEdit()) return;
+  if (!Object.keys(demo ? own.S.people : S.people).length) return put(false);
+  openDlg(`<h2>Open ${esc(f.name)}</h2><p>It has ${c} ${c === 1 ? 'person' : 'people'}. Add it beside your tree as separate families, or replace your whole tree with it?${shared && !demo ? ' This changes the shared tree for everyone.' : ''}</p><div class="acts">${cancel}<button value="rep" class="bad">Replace my tree</button><button value="add" class="go">Add beside my tree</button></div>`, how => put(how !== 'rep'));
+};
+function clearAll() { openDlg(`<h2>Delete everything?</h2><p>${shared && !demo ? 'This deletes the shared tree for your whole family.' : 'This removes every family and person from this browser.'} You can undo it until you close the page.</p><div class="acts">${cancel}<button class="bad">Delete everything</button></div>`, () => { sel = null; commit(D => { for (const k in D) delete D[k]; Object.assign(D, M.blank()); }, 'Everything was deleted.'); }); }
+
+/* ---- example, kept apart from the person's own tree ---- */
+function startDemo() {
+  if (!demo) own = { S, past, next }; demo = true; past = []; next = []; sel = null; const D = M.blank(); let t = 1; const P = (s, name, sex, birth, death = '') => M.addPerson(D, s.id, { name, sex, birth, death, at: t++ }).id, K = (...a) => a.map(id => ({ id, type: 'birth' }));
+  const a = M.addSilo(D, 'My family'), gp = P(a, 'Yusuf Rahman', 'm', '1931', '2004'), gm = P(a, 'Amina Rahman', 'f', '1936', '2015'), un = P(a, 'Tariq Rahman', 'm', '1958'), da = P(a, 'Imran Rahman', 'm', '1961'), au = P(a, 'Salma Aziz', 'f', '1966'), mo = P(a, 'Nadia Rahman', 'f', '1964'), me = P(a, 'Zara Rahman', 'f', '1991'), br = P(a, 'Bilal Rahman', 'm', '1995'), uh = P(a, 'Omar Aziz', 'm', '1963'), co = P(a, 'Hana Aziz', 'f', '1994');
+  M.addFam(D, [gp, gm], K(un, da, au)); M.addFam(D, [da, mo], K(me, br)); M.addFam(D, [uh, au], K(co)); D.me = me;
+  const b = M.addSilo(D, 'Dad’s cousins'), f = P(b, 'Karim Rahman', 'm', '1934', '1999'), m = P(b, 'Laila Rahman', 'f', '1940'), c1 = P(b, 'Farid Rahman', 'm', '1963'), c2 = P(b, 'Samira Khan', 'f', '1967'); M.addFam(D, [f, m], K(c1, c2));
+  const c = M.addSilo(D, 'The Siddiquis'), x = P(c, 'Hassan Siddiqui', 'm', '1938'), y = P(c, 'Rukhsana Siddiqui', 'f', '1942'), z = P(c, 'Adeel Siddiqui', 'm', '1969'); M.addFam(D, [x, y], K(z));
+  D.links.m1 = { id: 'm1', a: gp, b: f, kind: 'sibling', other: '', note: 'Dad thinks Karim was Grandpa’s younger brother', status: 'maybe', at: 1 }; D.links.m2 = { id: 'm2', a: gm, b: y, kind: 'unsure', other: '', note: '', status: 'maybe', at: 2 };
+  S = D; refresh(); showAll();
+}
+function leaveDemo() { if (!demo) return; demo = false; ({ S, past, next } = own); sel = pick = null; refresh(); showAll(); }
+
+/* ---- sharing ---- */
+const invite = () => location.href.split('#')[0] + '#family=' + Share.enc(shared);
+function onState(o) {
+  const X = fromRecords({ ...o, me: meHere }), first = !Object.keys(S.people).length;
+  if (demo) { own.S = X; status(); return; }
+  S = X; if (act) { waiting = true; return; } refresh(); if (first) showAll();
+}
+function startSharing(c) {
+  if (demo) leaveDemo(); shared = c; S = M.blank(); past = []; next = []; sel = pick = null; geo = {}; keptDay = '';
+  store.set(KEY + '-share', JSON.stringify(c)); try { history.replaceState(null, '', invite()); } catch {}
+  Share.open(c, { state: onState, status: () => { status(); if (!Share.ready) refresh(); } }); refresh();
+}
+function stopSharing() {
+  if (demo) leaveDemo(); Share.close(); shared = null; try { localStorage.removeItem(KEY + '-share'); history.replaceState(null, '', location.href.split('#')[0]); } catch {}
+  S = M.blank(); past = []; next = []; sel = pick = null; geo = {}; try { const t = store.get(KEY); if (t) S = M.sanitize(JSON.parse(t)); } catch {} refresh(); showAll();
+}
+async function copy(t, ok, el) { try { await navigator.clipboard.writeText(t); toast(ok); return true; } catch { el?.select(); return false; } }
+function showLink() {
+  openDlg(`<h2>Invite your family</h2><p>Anyone who opens this link can see and edit the whole tree, so only send it to family. There’s no password or sign-in.</p><label>Family link<input id="il" readonly value="${esc(invite())}"></label><p class="note" id="iok" role="status"></p><div class="acts"><button type="button" data-x>Close</button><button type="button" class="go" id="ic">Copy link</button></div>`, null);
+  $('ic').onclick = async () => { $('iok').textContent = await copy(invite(), 'Link copied.', $('il')) ? 'Copied. Paste it into your family group chat.' : 'Press Ctrl+C or hold to copy the selected link.'; };
+}
+function setup() {
+  let key = store.get(KEY + '-newkey'); if (!/^[a-f0-9]{32}$/.test(key || '')) { key = Share.newKey(); store.set(KEY + '-newkey', key); }
+  openDlg(`<h2>Share with my family</h2><p>Set up a free Firebase database once, and everyone with your link can edit the same tree. Only you do this part.</p>
+    <ol><li>Go to <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a>, sign in with Google and create a project. You can turn Google Analytics off.</li>
+    <li>In the menu, find <b>Realtime Database</b> (not Firestore) and choose <b>Create Database</b>. Pick any location, then <b>locked mode</b>.</li>
+    <li>Open the <b>Rules</b> tab, replace everything there with this, and choose <b>Publish</b>.<textarea id="ru" rows="8" readonly aria-label="Database rules" spellcheck="false">${esc(Share.rules(key))}</textarea><button type="button" id="rc">Copy the rules</button></li>
+    <li>Open the <b>Data</b> tab, copy the address that starts with https:// and paste it here.<input id="du" aria-label="Database address" placeholder="https://your-project-default-rtdb.firebaseio.com" autocomplete="off" inputmode="url"></li></ol>
+    <p class="pre" id="sm" hidden role="status"></p><div class="acts">${cancel}<button class="go" id="sg">Start sharing</button></div>`, () => { go(); return false; });
+  $('rc').onclick = async () => { if (await copy($('ru').value, 'Rules copied.', $('ru'))) $('rc').textContent = 'Copied'; };
+  const say = (t, bad) => { if (!$('sm')) return; $('sm').hidden = false; $('sm').textContent = t; $('sm').classList.toggle('err', !!bad); };
+  async function go() {
+    const url = Share.address(v('du')), c = { url, key }; if (!url) return say('That isn’t a database address. It ends in firebaseio.com or firebasedatabase.app, and it’s shown at the top of the Data tab.', true);
+    $('sg').disabled = true; say('Connecting…');
+    try {
+      const full = await Share.check(c), mine = { ...records(S) }, me = S.me; delete mine.me;
+      if (!full && Object.keys(mine).length) await Share.upload(c, mine);
+      meHere = me; store.set(KEY + '-me', me || ''); startSharing(c); showLink();
+    } catch (e) { say(e.status === 401 || e.status === 403 ? 'The database is there, but it refused this page. Check that you pasted the rules from step 3 and chose Publish.' : e.status === 404 ? 'No database was found at that address. Copy it again from the Data tab.' : 'The database couldn’t be reached. Check the address and your internet connection.', true); if ($('sg')) $('sg').disabled = false; }
+  }
+}
+async function history_() {
+  openDlg('<h2>Go back to an earlier day</h2><p id="hp">Loading…</p><div id="hl" class="stackf"></div><div class="acts"><button type="button" data-x>Close</button></div>', null);
+  try { const d = await Share.days(); if (!$('hp')) return; $('hp').textContent = d.length ? 'Each copy is the tree as it was before that day’s first change. Going back changes the tree for everyone. You can undo it.' : 'No copies yet. One is kept each day that someone makes a change.';
+    $('hl').innerHTML = d.filter(x => /^\d{4}-\d\d-\d\d$/.test(x)).map(x => { const [y, m, q] = x.split('-'); return `<button type="button" data-day="${x}">Before ${esc(new Date(y, m - 1, q).toLocaleDateString(undefined, { dateStyle: 'long' }))}</button>`; }).join('');
+    $('hl').onclick = async e => { const x = e.target.dataset.day; if (!x) return; try { const X = M.sanitize(await Share.day(x), true); dlg.close(); commit(D => { for (const t of TABLES) D[t] = X[t]; }, 'The earlier tree is back.'); showAll(); } catch { $('hp').textContent = 'That copy couldn’t be opened.'; } };
+  } catch { if ($('hp')) $('hp').textContent = 'The copies couldn’t be loaded. Check your internet connection.'; }
+}
+$('shareb').onclick = () => shared ? showLink() : setup();
+addEventListener('beforeunload', e => { if (shared && Share.unsaved) e.preventDefault(); });
+const fromHash = () => { const m = /^#family=([\w-]+)$/.exec(location.hash); return m && Share.decode(m[1]); };
+addEventListener('hashchange', () => { const c = fromHash(); if (c && JSON.stringify(c) !== JSON.stringify(shared)) startSharing(c); });
+
+/* ---- top bar ---- */
+$('newf').onclick = $('e1').onclick = openFamily; $('e2').onclick = startDemo; $('e3').onclick = () => $('file').click(); $('undo').onclick = undo; $('redo').onclick = redo; $('bk2').onclick = backup;
+$('menub').onclick = () => { const m = $('menu'); m.hidden = !m.hidden; $('menub').setAttribute('aria-expanded', !m.hidden); };
+$('menu').onclick = e => { const m = e.target.dataset.m; if (!m) return; $('menu').hidden = true; ({ backup, png: picture, ged: () => download(`family-tree-${today()}.ged`, M.toGedcom(S), 'text/plain'), open: () => $('file').click(), demo: startDemo, clear: clearAll, share: () => shared ? showLink() : setup(), days: history_, stop: stopSharing })[m](); };
+document.addEventListener('click', e => { if (!e.target.closest('#menuwrap')) { $('menu').hidden = true; $('menub').setAttribute('aria-expanded', false); } if (!e.target.closest('#find')) $('hits').hidden = true; });
+const zc = f => { const r = svg.getBoundingClientRect(); zoomAt(f, r.width / 2, r.height / 2); };
+$('zi').onclick = () => zc(1.25); $('zo').onclick = () => zc(.8); $('zf').onclick = showAll;
+$('tidy').onclick = () => { pinned = null; commit(D => { for (const s of Object.values(D.silos)) { delete s.x; delete s.y; } }); showAll(); };
+const found = () => { const q = $('q').value.trim().toLowerCase(); return q ? Object.values(S.people).filter(p => (p.name + ' ' + p.maiden).toLowerCase().includes(q)).slice(0, 12) : []; };
+$('q').oninput = $('q').onfocus = () => { const r = found(); $('hits').hidden = !$('q').value.trim(); $('hits').innerHTML = r.map(p => `<button data-id="${p.id}">${esc(p.name)}<small>${esc([span(p), S.silos[M.siloOf(S, p.id)].name].filter(Boolean).join(', '))}</small></button>`).join('') || '<p class="note" style="padding:0 10px">No one by that name</p>'; };
+$('q').onkeydown = e => { if (e.key === 'Enter' && found()[0]) { const id = found()[0].id; $('q').blur(); select(id, true); } if (e.key === 'Escape') $('hits').hidden = true; };
+$('hits').onclick = e => { const b = e.target.closest('[data-id]'); if (b) select(b.dataset.id, true); };
+document.addEventListener('keydown', e => {
+  if (dlg.open) return; const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+  if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+  else if (e.key === 'Escape' && !typing) { if (pick) $('barb').click(); else if (sel) select(null); $('side').classList.remove('open'); } else if (e.key === '/' && !typing) { e.preventDefault(); $('q').focus(); }
+});
+let begin = fromHash(); if (!begin) try { const c = JSON.parse(store.get(KEY + '-share')); if (c) begin = Share.decode(Share.enc(c)); } catch {}
+if (begin) startSharing(begin); else { refresh(); showAll(); }
+document.fonts?.ready.then(draw);
+}
+</script>
+</body>
+</html>
